@@ -1,0 +1,306 @@
+/* ==========================================================
+   Vigyaan AI — Dashboard frontend
+   Tokens
+   ========================================================== */
+:root{
+  --forest-900:#0e2a22;
+  --forest-800:#123a2f;
+  --forest-700:#17493b;
+  --leaf-500:#2f9e6e;
+  --leaf-400:#3fbf85;
+  --sand-50:#f6f8f6;
+  --sand-100:#eef2ef;
+  --ink-900:#0d1512;
+  --ink-600:#4b5a54;
+  --ink-400:#7c8a84;
+  --line:#e2e8e4;
+  --white:#ffffff;
+  --radius-sm:8px;
+  --radius-md:14px;
+  --radius-lg:20px;
+  --shadow-1: 0 6px 20px rgba(13,21,18,0.08);
+  --shadow-2: 0 12px 32px rgba(13,21,18,0.14);
+  --sidebar-w:220px;
+  font-size:16px;
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:"Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  background:var(--sand-50);
+  color:var(--ink-900);
+}
+a{text-decoration:none;color:inherit;}
+button{font:inherit;cursor:pointer;}
+ul{list-style:none;margin:0;padding:0;}
+dl{margin:0;}
+
+.app{
+  display:flex;
+  min-height:100vh;
+}
+
+/* ==========================================================
+   Sidebar
+   ========================================================== */
+.sidebar{
+  width:var(--sidebar-w);
+  flex-shrink:0;
+  background:var(--white);
+  border-right:1px solid var(--line);
+  display:flex;
+  flex-direction:column;
+  padding:22px 16px;
+  position:sticky;
+  top:0;
+  height:100vh;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:0 6px 22px;
+}
+.brand-mark{
+  width:32px;height:32px;
+  border-radius:8px;
+  background:linear-gradient(135deg,var(--leaf-500),var(--forest-700));
+  color:var(--white);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;
+}
+.brand-name{font-weight:700;font-size:0.92rem;letter-spacing:0.02em;}
+.brand-tag{font-size:0.62rem;color:var(--ink-400);letter-spacing:0.12em;}
+
+.nav{display:flex;flex-direction:column;gap:2px;flex:1;}
+.nav-link{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;
+  border-radius:var(--radius-sm);
+  font-size:0.88rem;
+  color:var(--ink-600);
+}
+.nav-link:hover{background:var(--sand-100);}
+.nav-link.active{
+  background:var(--forest-900);
+  color:var(--white);
+}
+.nav-icon{font-size:0.95rem;width:18px;text-align:center;}
+
+.sidebar-footer{border-top:1px solid var(--line);padding-top:16px;margin-top:12px;}
+.tagline{font-size:0.78rem;font-style:italic;color:var(--ink-600);margin:0 0 6px;line-height:1.4;}
+.pillars{font-size:0.62rem;color:var(--ink-400);letter-spacing:0.1em;margin:0;}
+
+/* ==========================================================
+   Main
+   ========================================================== */
+.main{
+  flex:1;
+  min-width:0;
+  padding:22px 28px 130px; /* extra bottom room so the fixed search bar never covers the footer */
+  display:flex;
+  flex-direction:column;
+  gap:26px;
+}
+
+/* ---------- Hero ---------- */
+.hero{
+  position:relative;
+  overflow:hidden;
+  color:var(--white);
+  /* Taller than before so the photo has more room to fade out gradually,
+     instead of the white blend ending right at the hero's own edge. */
+  min-height:780px;
+  margin:-22px -28px 0;
+  width:calc(100% + 56px);
+}
+
+/* Real photo background (your reference image), placed as an <img> layer
+   rather than a CSS background so it can slowly pan/zoom ("Ken Burns")
+   for a sense of movement, like the reference. */
+.hero-bg-photo{
+  position:absolute;inset:0;z-index:0;
+  overflow:hidden;
+}
+.hero-bg-photo img{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  object-position:center 42%;
+  animation: bg-kenburns 40s ease-in-out infinite alternate;
+}
+@keyframes bg-kenburns{
+  from{ transform:scale(1.0); }
+  to{ transform:scale(1.0); } /* static: keeps the spinning-earth overlay in registration */
+}
+
+/* Darkening scrim so text stays readable — no white fade anymore, since
+   there's nothing below the hero for it to blend into. Just a soft
+   darken near the top/icons, fading to nothing by mid-image. */
+.hero-bg-photo::after{
+  content:"";
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,
+    rgba(6,16,12,0.35) 0%,
+    rgba(6,16,12,0.12) 30%,
+    rgba(6,16,12,0) 55%
+  );
+}
+
+.hero-bg{display:none;}
+
+.hero-overlay{
+  position:relative;
+  z-index:2;
+  height:100%;
+  padding:22px 28px 28px;
+  display:grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+  gap:16px 26px;
+}
+
+.hero-top{
+  grid-column:1; grid-row:1;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.status-pill{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,0.12);
+  border:1px solid rgba(255,255,255,0.25);
+  padding:6px 14px;border-radius:999px;
+  font-size:0.72rem;letter-spacing:0.06em;
+}
+.status-pill .dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--leaf-400);
+  box-shadow:0 0 0 3px rgba(63,191,133,0.25);
+}
+.hero-icons{display:flex;gap:10px;}
+.icon-btn{
+  width:36px;height:36px;border-radius:50%;
+  background:rgba(255,255,255,0.12);
+  border:1px solid rgba(255,255,255,0.2);
+  color:var(--white);
+  display:flex;align-items:center;justify-content:center;
+}
+
+.hero-main-row{
+  grid-column:1; grid-row:2;
+  align-self:center;
+  display:flex;align-items:center;
+  gap:24px;flex-wrap:wrap;
+}
+.hero-copy h1{
+  font-size:3rem;margin:0;line-height:1;font-weight:800;letter-spacing:0.01em;
+}
+.hero-copy h1 span{color:var(--leaf-400);}
+.hero-subtitle{
+  margin:8px 0 0;
+  font-size:0.8rem;letter-spacing:0.18em;
+  color:rgba(255,255,255,0.75);
+}
+
+.search-icon{color:var(--ink-400);}
+.search-submit{
+  width:36px;height:36px;border-radius:50%;border:none;
+  background:var(--forest-900);color:var(--white);
+  font-size:1.1rem;
+}
+
+/* ---------- Bottom search bar (pinned to the page, not the hero) ---------- */
+.bottom-bar-wrap{
+  position:fixed;
+  left:var(--sidebar-w);
+  right:0;
+  bottom:0;
+  z-index:50;
+  padding:18px 28px 22px;
+  display:flex;
+  justify-content:center;
+  background:linear-gradient(180deg, rgba(246,248,246,0) 0%, rgba(246,248,246,0.9) 45%, var(--sand-50) 75%);
+  pointer-events:none; /* only the pill itself should catch clicks */
+}
+.bottom-search-bar{
+  pointer-events:auto;
+  width:100%;max-width:680px;
+  display:flex;align-items:center;gap:10px;
+  background:var(--white);
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:10px 8px 10px 20px;
+  box-shadow:var(--shadow-2);
+}
+.bottom-search-bar input{
+  flex:1;border:none;outline:none;background:transparent;
+  font-size:0.95rem;color:var(--ink-900);
+}
+
+.ask-answer{
+  pointer-events:auto;
+  width:100%;max-width:680px;
+  margin:0 auto 12px;
+  background:var(--white);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  box-shadow:var(--shadow-2);
+  padding:14px 40px 14px 16px;
+  position:relative;
+  max-height:220px;
+  overflow-y:auto;
+}
+.ask-answer-close{
+  position:absolute;top:10px;right:10px;
+  width:24px;height:24px;border-radius:50%;
+  border:none;background:var(--sand-100);color:var(--ink-600);
+  font-size:0.7rem;
+}
+.ask-answer-question{
+  margin:0 0 6px;font-weight:700;font-size:0.85rem;color:var(--ink-900);
+}
+.ask-answer-text{
+  margin:0;font-size:0.85rem;line-height:1.5;color:var(--ink-600);
+  white-space:pre-wrap;
+}
+
+/* ---------- Earth: real spinning layer, cut from your photo ---------- */
+.earth-spin{
+  position:absolute;
+  z-index:1;
+  left:55.5%;
+  top:43.75%;
+  width:29.5%;
+  aspect-ratio:1/1;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  overflow:hidden;
+  pointer-events:none;
+}
+.earth-spin img{
+  width:100%;height:100%;
+  display:block;
+  animation: earth-rotate 70s linear infinite;
+}
+@keyframes earth-rotate{
+  from{ transform:rotate(0deg); }
+  to{ transform:rotate(360deg); }
+}
+
+/* ---------- Footer ---------- */
+.footer{
+  display:flex;justify-content:space-between;
+  font-size:0.76rem;color:var(--ink-400);
+  padding-top:6px;
+  border-top:1px solid var(--line);
+  padding-top:16px;
+}
+.footer-links a{color:var(--ink-400);}
+.footer-links a:hover{color:var(--forest-900);}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 760px){
+  .sidebar{display:none;}
+  .hero-main-row{flex-direction:column;align-items:flex-start;}
+  .bottom-bar-wrap{left:0;}
+}

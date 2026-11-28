@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vigyaan AI — Science for a Sustainable Tomorrow</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="app">
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">V</div>
+        <div class="brand-text">
+          <div class="brand-name">VIGYAAN AI</div>
+          <div class="brand-tag">ASK · EXPLORE · DISCOVER</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a class="nav-link active" href="#" data-view="home">
+          <span class="nav-icon">⌂</span> Home
+        </a>
+        <a class="nav-link" href="#" data-view="chat">
+          <span class="nav-icon">💬</span> Chat
+        </a>
+        <a class="nav-link" href="#" data-view="explore">
+          <span class="nav-icon">🔍</span> Explore
+        </a>
+        <a class="nav-link" href="#" data-view="geography">
+          <span class="nav-icon">🌐</span> Geography
+        </a>
+        <a class="nav-link" href="#" data-view="environment">
+          <span class="nav-icon">🌱</span> Environment
+        </a>
+        <a class="nav-link" href="#" data-view="satellite">
+          <span class="nav-icon">🛰️</span> Satellite Data
+        </a>
+        <a class="nav-link" href="#" data-view="research">
+          <span class="nav-icon">📄</span> Research
+        </a>
+        <a class="nav-link" href="#" data-view="knowledge">
+          <span class="nav-icon">📚</span> Knowledge Base
+        </a>
+        <a class="nav-link" href="#" data-view="analytics">
+          <span class="nav-icon">📊</span> Analytics
+        </a>
+        <a class="nav-link" href="#" data-view="history">
+          <span class="nav-icon">🕘</span> History
+        </a>
+        <a class="nav-link" href="#" data-view="settings">
+          <span class="nav-icon">⚙️</span> Settings
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="tagline">"Knowledge Connects<br>a Brighter India"</p>
+        <p class="pillars">PEOPLE · PLANET · PROGRESS</p>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <main class="main">
+
+      <!-- ---------- HERO ---------- -->
+      <section class="hero">
+        <!-- Background: your reference photo (mountains, forest, rivers,
+             tilted Earth already baked in). Lives at
+             assets/hero-bg-clean.png next to this file. -->
+        <div class="hero-bg-photo">
+          <img src="assets/hero-bg-clean.png" alt="" aria-hidden="true" />
+        </div>
+
+        <!-- The Earth, cut from your photo into a circle, spinning in place. -->
+        <div class="earth-spin">
+          <img src="assets/earth-cutout.png" alt="" aria-hidden="true" />
+        </div>
+
+        <div class="hero-overlay">
+
+          <div class="hero-top">
+            <div class="status-pill">
+              <span class="dot"></span> SYSTEM ONLINE
+            </div>
+            <div class="hero-icons">
+              <button class="icon-btn" aria-label="Notifications">🔔</button>
+              <button class="icon-btn avatar" aria-label="Account">👤</button>
+            </div>
+          </div>
+
+          <div class="hero-main-row">
+            <div class="hero-copy">
+              <h1>VIGYAAN <span>AI</span></h1>
+              <p class="hero-subtitle">SCIENCE FOR A SUSTAINABLE TOMORROW</p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div>VIGYAAN AI · Science for a Sustainable Tomorrow</div>
+        <div class="footer-links">
+          <a href="#">Explore</a> · <a href="#">Learn</a> · <a href="#">Innovate</a>
+        </div>
+      </footer>
+
+    </main>
+
+    <!-- Pinned to the bottom of the page (not the hero), stays in view
+         while scrolling, spans the main content area only (doesn't
+         overlap the sidebar). -->
+    <div class="bottom-bar-wrap">
+      <div class="ask-answer" id="ask-answer" hidden>
+        <button class="ask-answer-close" id="ask-answer-close" aria-label="Close">✕</button>
+        <p class="ask-answer-question" id="ask-answer-question"></p>
+        <p class="ask-answer-text" id="ask-answer-text"></p>
+      </div>
+      <form class="bottom-search-bar" id="ask-form">
+        <span class="search-icon">🔍</span>
+        <input
+          id="ask-input"
+          type="text"
+          placeholder="Ask Vigyaan anything about our planet…"
+          autocomplete="off"
+        />
+        <button type="submit" class="search-submit" aria-label="Ask">›</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
