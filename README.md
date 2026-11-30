@@ -50,4 +50,5 @@ See [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) for the three-person ownershi
 - `agent/` — routing, input validation, and trace construction
 - `preprocessing/`, `models/`, `evaluation/`, `scripts/`, `docs/` — specialist and reproducibility modules
 - `frontend/` — existing Vigyaan HTML/CSS/JS interface, now connected to the API
-- `backend/package.json` — legacy empty Node scaffold; the current server is Python/FastAPI
+
+The runtime stack is Python/FastAPI only; the old empty Node scaffold was removed.
