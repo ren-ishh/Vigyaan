@@ -60,10 +60,10 @@ function wireAskForm() {
     try {
       const body = new FormData();
       body.append("query", query);
-      if (imageInput?.files[0]) body.append("image_a", imageInput.files[0]);
-      if (imageInput?.files[1]) body.append("image_b", imageInput.files[1]);
-      body.append("modality_a", document.getElementById("modality-a")?.value || "Optical");
-      body.append("modality_b", document.getElementById("modality-b")?.value || "Optical");
+      if (imageInput?.files[0]) body.append("image1", imageInput.files[0]);
+      if (imageInput?.files[1]) body.append("image2", imageInput.files[1]);
+      body.append("modality1", document.getElementById("modality-a")?.value || "Optical");
+      body.append("modality2", document.getElementById("modality-b")?.value || "Optical");
       const res = await fetch(`${window.VIGYAAN_API_BASE}/api/ask`, { method: "POST", body });
       const data = await res.json();
 

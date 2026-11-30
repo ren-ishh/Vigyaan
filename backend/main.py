@@ -49,19 +49,28 @@ async def ask(
     image_b: UploadFile | None = File(default=None),
     modality_a: str = Form(default="Optical"),
     modality_b: str = Form(default="Optical"),
+    image1: UploadFile | None = File(default=None),
+    image2: UploadFile | None = File(default=None),
+    modality1: str | None = Form(default=None),
+    modality2: str | None = Form(default=None),
 ) -> JSONResponse:
     query = query.strip()
     if not query:
         return JSONResponse({"error": "Enter a question about the uploaded image."}, status_code=400)
 
-    uploads = [upload for upload in (image_a, image_b) if upload is not None]
+    # Accept both the documented image1/image2 names and the older image_a/image_b names.
+    first_image = image1 or image_a
+    second_image = image2 or image_b
+    first_modality = modality1 if modality1 is not None else modality_a
+    second_modality = modality2 if modality2 is not None else modality_b
+    uploads = [upload for upload in (first_image, second_image) if upload is not None]
     files: list[NamedBytesIO] = []
     contents: list[bytes] = []
     for upload in uploads:
         content = await upload.read()
         contents.append(content)
         files.append(NamedBytesIO(content, upload.filename or "image"))
-    modalities = [modality_a] + ([modality_b] if image_b is not None else [])
+    modalities = [first_modality] + ([second_modality] if second_image is not None else [])
 
     route = route_query(query)
     validation = validate_inputs(files, route.task, modalities)
