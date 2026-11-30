@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 **/node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
 
 # Secrets and environment files
 .env
@@ -25,3 +29,12 @@ dist/
 build/
 coverage/
 .cache/
+
+# Private datasets, model weights, and generated run artifacts
+/datasets/
+/artifacts/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx

@@ -118,6 +118,24 @@
         <button class="ask-answer-close" id="ask-answer-close" aria-label="Close">✕</button>
         <p class="ask-answer-question" id="ask-answer-question"></p>
         <p class="ask-answer-text" id="ask-answer-text"></p>
+        <img class="ask-answer-evidence" id="ask-answer-evidence" alt="Analysis evidence" hidden />
+        <details class="ask-answer-trace-wrap" id="ask-answer-trace-wrap" hidden>
+          <summary>Execution trace</summary>
+          <pre class="ask-answer-trace" id="ask-answer-trace"></pre>
+        </details>
+      </div>
+      <div class="upload-toolbar">
+        <label class="upload-button" for="ask-images">＋ Add image(s)</label>
+        <input id="ask-images" class="file-input" type="file" accept=".tif,.tiff,.png,.jpg,.jpeg" multiple />
+        <span class="file-summary" id="file-summary">Upload 1 image, or 2 for change/fusion</span>
+        <div class="modality-controls" id="modality-controls" hidden>
+          <label>Image 1
+            <select id="modality-a"><option>Optical</option><option>SAR</option></select>
+          </label>
+          <label>Image 2
+            <select id="modality-b"><option>Optical</option><option>SAR</option></select>
+          </label>
+        </div>
       </div>
       <form class="bottom-search-bar" id="ask-form">
         <span class="search-icon">🔍</span>
