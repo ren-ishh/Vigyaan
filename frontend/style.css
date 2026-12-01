@@ -239,6 +239,13 @@ dl{margin:0;}
 .upload-button:hover{background:var(--sand-100);}
 .file-input{display:none;}
 .file-summary{color:var(--ink-400);}
+.compatibility-status{
+  flex-basis:100%;
+  margin:0;
+  color:var(--forest-800);
+  font-size:0.74rem;
+  line-height:1.4;
+}
 .modality-controls{display:flex;gap:8px;margin-left:auto;}
 .modality-controls label{display:flex;align-items:center;gap:5px;}
 .modality-controls select{
@@ -282,10 +289,19 @@ dl{margin:0;}
 .ask-answer-question{
   margin:0 0 6px;font-weight:700;font-size:0.85rem;color:var(--ink-900);
 }
+.ask-answer-section{margin-top:12px;}
+.ask-answer-section[hidden]{display:none;}
+.ask-answer-section h3{
+  margin:0 0 4px;
+  color:var(--forest-900);
+  font-size:0.78rem;
+  line-height:1.35;
+}
 .ask-answer-text{
   margin:0;font-size:0.85rem;line-height:1.5;color:var(--ink-600);
   white-space:pre-wrap;
 }
+.ask-answer-detail{margin:0;font-size:0.8rem;line-height:1.45;color:var(--ink-600);}
 .ask-answer-evidence{
   display:block;max-width:100%;max-height:220px;object-fit:contain;
   margin:12px auto 0;border-radius:var(--radius-sm);
@@ -293,6 +309,27 @@ dl{margin:0;}
 .ask-answer-evidence[hidden]{display:none;}
 .ask-answer-trace-wrap{margin-top:10px;font-size:0.78rem;color:var(--ink-600);}
 .ask-answer-trace{white-space:pre-wrap;overflow-wrap:anywhere;font-size:0.7rem;}
+.report-download{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  margin-top:12px;
+  padding:8px 12px;
+  border:1px solid var(--forest-800);
+  border-radius:999px;
+  background:var(--forest-800);
+  color:var(--white);
+  font-size:0.76rem;
+  font-weight:600;
+}
+.report-download:hover{background:var(--forest-900);}
+.report-download:focus-visible,
+.upload-button:focus-visible,
+.modality-controls select:focus-visible{
+  outline:3px solid var(--leaf-500);
+  outline-offset:2px;
+}
+.report-download[hidden]{display:none;}
 
 /* ---------- Earth: real spinning layer, cut from your photo ---------- */
 .earth-spin{

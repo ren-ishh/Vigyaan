@@ -118,12 +118,24 @@
       <div class="ask-answer" id="ask-answer" hidden>
         <button class="ask-answer-close" id="ask-answer-close" aria-label="Close">✕</button>
         <p class="ask-answer-question" id="ask-answer-question"></p>
-        <p class="ask-answer-text" id="ask-answer-text"></p>
-        <img class="ask-answer-evidence" id="ask-answer-evidence" alt="Analysis evidence" hidden />
+        <section class="ask-answer-section" aria-labelledby="ask-answer-heading">
+          <h3 id="ask-answer-heading">Answer</h3>
+          <p class="ask-answer-text" id="ask-answer-text"></p>
+        </section>
+        <section class="ask-answer-section" id="ask-confidence-section" aria-labelledby="ask-confidence-heading" hidden>
+          <h3 id="ask-confidence-heading">Confidence + Explanation</h3>
+          <p class="ask-answer-detail" id="ask-confidence-text"></p>
+        </section>
+        <section class="ask-answer-section" id="ask-evidence-section" aria-labelledby="ask-evidence-heading" hidden>
+          <h3 id="ask-evidence-heading">Visual Evidence</h3>
+          <img class="ask-answer-evidence" id="ask-answer-evidence" alt="Visual evidence generated from the satellite image" hidden />
+          <p class="ask-answer-detail" id="ask-evidence-empty" hidden></p>
+        </section>
         <details class="ask-answer-trace-wrap" id="ask-answer-trace-wrap" hidden>
-          <summary>Execution trace</summary>
+          <summary>Execution Trace</summary>
           <pre class="ask-answer-trace" id="ask-answer-trace"></pre>
         </details>
+        <button class="report-download" id="ask-report-download" type="button" hidden>Download Report (satquery_report.json)</button>
       </div>
       <div class="upload-toolbar">
         <label class="upload-button" for="ask-images">＋ Add image(s)</label>
@@ -137,6 +149,7 @@
             <select id="modality-b"><option>Optical</option><option>SAR</option></select>
           </label>
         </div>
+        <p class="compatibility-status" id="compatibility-status" role="status" aria-live="polite">Select an image to see compatible analyses.</p>
       </div>
       <form class="bottom-search-bar" id="ask-form">
         <span class="search-icon">🔍</span>
