@@ -5,6 +5,7 @@ from __future__ import annotations
 from base64 import b64encode
 from io import BytesIO
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 from fastapi import FastAPI, File, Form, UploadFile
@@ -54,6 +55,7 @@ async def ask(
     modality1: str | None = Form(default=None),
     modality2: str | None = Form(default=None),
 ) -> JSONResponse:
+    t0 = perf_counter()
     query = query.strip()
     if not query:
         return JSONResponse({"error": "Enter a question about the uploaded image."}, status_code=400)
@@ -101,8 +103,18 @@ async def ask(
     except Exception as exc:
         return JSONResponse({"error": f"Analysis failed: {exc}"}, status_code=500)
 
-    trace = make_trace(route.task, model_used, len(files), route.confidence,
-                       "passed", result["answer"], route.scores, route.method)
+    trace = make_trace(
+        route.task,
+        model_used,
+        len(files),
+        route.confidence,
+        "passed",
+        result["answer"],
+        route.scores,
+        route.method,
+        warnings=validation.warnings,
+        latency_ms=(perf_counter() - t0) * 1000,
+    )
     trace["tool_confidence"] = result.get("confidence")
     trace["tool_confidence_definition"] = result.get("confidence_definition")
     report = {key: value for key, value in result.items() if key != "evidence_image"}
