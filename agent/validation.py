@@ -9,6 +9,8 @@ from typing import Sequence
 from PIL import Image
 
 SUPPORTED_EXTENSIONS = {".tif", ".tiff", ".png", ".jpg", ".jpeg"}
+GEOTIFF_EXTENSIONS = {".tif", ".tiff"}
+SINGLE_IMAGE_TASKS = {"vqa", "captioning", "grounding"}
 
 
 @dataclass(frozen=True)
@@ -18,51 +20,83 @@ class Validation:
     warnings: tuple[str, ...] = ()
 
 
+def _upload_name(file: object) -> str:
+    return getattr(file, "name", None) or getattr(file, "filename", None) or "image"
+
+
 def validate_inputs(
     files: Sequence[object],
     task: str,
     modalities: Sequence[str],
 ) -> Validation:
-    if not files:
+    count = len(files)
+    if task in SINGLE_IMAGE_TASKS and count < 1:
         return Validation(False, "Upload at least one image to analyze.")
-    if task in {"change_detection", "optical_sar"} and len(files) < 2:
-        needed = "two co-registered dates" if task == "change_detection" else "an optical and a SAR image"
-        return Validation(False, f"This analysis needs {needed}.")
+    if task == "change_detection" and count != 2:
+        return Validation(False, "Change detection requires 2 images from different dates.")
+    if task == "optical_sar" and count != 2:
+        return Validation(False, "Optical-SAR fusion requires 1 Optical image and 1 SAR image.")
+    if count < 1:
+        return Validation(False, "Upload at least one image to analyze.")
 
     warnings: list[str] = []
     sizes: list[tuple[int, int]] = []
     for file in files:
-        name = getattr(file, "name", None) or getattr(file, "filename", "image")
+        name = _upload_name(file)
         suffix = Path(name).suffix.lower()
         if suffix not in SUPPORTED_EXTENSIONS:
-            return Validation(False, f"Unsupported file type for {name}. Use GeoTIFF, PNG, or JPEG.")
+            return Validation(
+                False,
+                f"Unsupported file type for {name}. Upload a GeoTIFF, PNG, or JPEG image.",
+            )
+
         try:
             file.seek(0)
-            if suffix in {".tif", ".tiff"}:
+            if suffix in GEOTIFF_EXTENSIONS:
                 try:
                     import rasterio
                 except ImportError:
-                    return Validation(False, "GeoTIFF support requires rasterio. Install project requirements first.")
-                with rasterio.MemoryFile(file.read()) as memory_file:
-                    with memory_file.open() as dataset:
-                        sizes.append((dataset.width, dataset.height))
+                    return Validation(
+                        False,
+                        "GeoTIFF support requires rasterio. Install project requirements first.",
+                    )
+                try:
+                    payload = file.read()
+                    with rasterio.MemoryFile(payload) as memory_file:
+                        with memory_file.open() as dataset:
+                            sizes.append((dataset.width, dataset.height))
+                except Exception:
+                    return Validation(
+                        False,
+                        f"{name} could not be opened as a valid GeoTIFF. "
+                        "Check that the file is not corrupt.",
+                    )
             else:
-                with Image.open(file) as image:
-                    image.verify()
-                file.seek(0)
-                with Image.open(file) as image:
-                    sizes.append(image.size)
+                try:
+                    with Image.open(file) as image:
+                        image.verify()
+                    file.seek(0)
+                    with Image.open(file) as image:
+                        sizes.append(image.size)
+                except Exception:
+                    return Validation(
+                        False,
+                        f"{name} could not be opened as a valid image. "
+                        "Use an uncorrupted PNG or JPEG file.",
+                    )
             file.seek(0)
-        except Exception as exc:
-            return Validation(False, f"Could not read {name}: {exc}")
+        except Exception:
+            return Validation(False, f"Could not read {name}. The uploaded file is not readable.")
 
     if task == "optical_sar":
-        selected = {m.lower() for m in modalities[:2]}
-        if not {"optical", "sar"}.issubset(selected):
-            return Validation(False, "Select Optical for one image and SAR for the other before fusion analysis.")
-    if task == "change_detection" and len(sizes) >= 2:
-        w1, h1 = sizes[0]
-        w2, h2 = sizes[1]
-        if max(w1 / max(w2, 1), w2 / max(w1, 1), h1 / max(h2, 1), h2 / max(h1, 1)) > 1.5:
-            warnings.append("Image dimensions differ substantially; the change tool must resize or align them before comparison.")
+        selected = [str(modality).strip().lower() for modality in modalities[:2]]
+        if len(selected) != 2 or "optical" not in selected or "sar" not in selected:
+            return Validation(
+                False,
+                "Optical-SAR fusion requires 1 Optical image and 1 SAR image.",
+            )
+
+    if len(sizes) >= 2 and sizes[0] != sizes[1]:
+        warnings.append("Images had different dimensions; auto-resized to match.")
+
     return Validation(True, "Input checks passed.", tuple(warnings))
