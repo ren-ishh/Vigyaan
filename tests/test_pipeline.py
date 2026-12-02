@@ -1,0 +1,294 @@
+"""Pipeline tests split between offline-safe checks and model integration tests."""
+
+from __future__ import annotations
+
+import json
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from agent import router
+from agent.router import Route
+from backend import main as backend_main
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return TestClient(backend_main.app)
+
+
+def png_bytes(size: tuple[int, int] = (16, 16), color: tuple[int, int, int] = (40, 110, 70)) -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", size, color).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def pin_route(monkeypatch: pytest.MonkeyPatch, task: str) -> Route:
+    route = Route(task, 0.93, {task: 0.93}, "test-router")
+    monkeypatch.setattr(backend_main, "route_query", lambda _query: route)
+    return route
+
+
+def assert_clean_error(response: Any, expected_status: int, expected_text: str) -> None:
+    assert response.status_code == expected_status
+    assert response.status_code != 500
+    payload = response.json()
+    assert isinstance(payload.get("error"), str)
+    assert expected_text.lower() in payload["error"].lower()
+
+
+# Five realistic prompts per tool. Hugging Face is kept offline: the suite uses
+# a locally cached MiniLM model if available and otherwise exercises fallback.
+ROUTER_PROMPTS = [
+    ("What is visible in this image?", "vqa"),
+    ("How many buildings are in this image?", "vqa"),
+    ("Is there a road near this river?", "vqa"),
+    ("Identify the main crop in these fields.", "vqa"),
+    ("Which land cover dominates this scene?", "vqa"),
+    ("Highlight the flooded area.", "grounding"),
+    ("Locate the river in this scene.", "grounding"),
+    ("Point out the forest area.", "grounding"),
+    ("Mark the roads in the image.", "grounding"),
+    ("Draw a box around the bridge.", "grounding"),
+    ("Describe this satellite image.", "captioning"),
+    ("Summarize the visible landscape.", "captioning"),
+    ("Write a caption for this aerial view.", "captioning"),
+    ("Give an overview of the scene.", "captioning"),
+    ("Provide a description of the main features.", "captioning"),
+    ("What changed between these images?", "change_detection"),
+    ("Compare the two dates.", "change_detection"),
+    ("What happened before and after the event?", "change_detection"),
+    ("Show the differences in these satellite images.", "change_detection"),
+    ("Find areas with new construction.", "change_detection"),
+    ("Use optical and SAR together.", "optical_sar"),
+    ("Fuse the optical and radar images.", "optical_sar"),
+    ("Combine both sensors for land-cover mapping.", "optical_sar"),
+    ("Run joint analysis on optical and SAR data.", "optical_sar"),
+    ("Merge multispectral and SAR inputs.", "optical_sar"),
+]
+
+
+def test_router_25_prompt_suite_has_at_least_90_percent_accuracy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
+    router._semantic_model.cache_clear()
+    router._example_embeddings.cache_clear()
+    try:
+        correct = sum(router.route_query(prompt).task == expected for prompt, expected in ROUTER_PROMPTS)
+    finally:
+        router._semantic_model.cache_clear()
+        router._example_embeddings.cache_clear()
+
+    assert len(ROUTER_PROMPTS) == 25
+    assert correct / len(ROUTER_PROMPTS) >= 0.90
+
+
+def test_router_uses_keyword_fallback_when_minilm_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(router, "_semantic_model", lambda: None)
+    monkeypatch.setattr(router, "_example_embeddings", lambda: None)
+
+    result = router.route_query("Describe this image")
+
+    assert result.task == "captioning"
+    assert result.method == "keyword-fallback"
+
+
+def test_router_falls_back_when_minilm_encoding_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    class OfflineModel:
+        def encode(self, *_args: Any, **_kwargs: Any) -> Any:
+            raise OSError("model files are unavailable offline")
+
+    monkeypatch.setattr(router, "_semantic_model", lambda: OfflineModel())
+    monkeypatch.setattr(router, "_example_embeddings", lambda: {})
+
+    result = router.route_query("Describe this image")
+
+    assert result.task == "captioning"
+    assert result.method == "keyword-fallback"
+
+
+def test_health_endpoint_returns_200(client: TestClient) -> None:
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_empty_prompt_returns_clean_error(client: TestClient) -> None:
+    response = client.post("/api/ask", data={"query": "   "})
+
+    assert_clean_error(response, 400, "enter a question")
+
+
+def test_invalid_file_extension_returns_clean_error(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin_route(monkeypatch, "vqa")
+    response = client.post(
+        "/api/ask",
+        data={"query": "What is visible?"},
+        files={"image1": ("scene.bmp", png_bytes(), "image/bmp")},
+    )
+
+    assert_clean_error(response, 422, "unsupported file type")
+
+
+def test_corrupt_geotiff_returns_clean_error(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("rasterio")
+    pin_route(monkeypatch, "vqa")
+    response = client.post(
+        "/api/ask",
+        data={"query": "What is visible?"},
+        files={"image1": ("broken.tif", b"not a GeoTIFF", "image/tiff")},
+    )
+
+    assert_clean_error(response, 422, "could not be opened as a valid geotiff")
+
+
+def test_one_image_change_detection_returns_clean_error(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin_route(monkeypatch, "change_detection")
+    response = client.post(
+        "/api/ask",
+        data={"query": "What changed between these images?"},
+        files={"image1": ("first.png", png_bytes(), "image/png")},
+    )
+
+    assert_clean_error(response, 422, "requires 2 images")
+
+
+def test_missing_sar_tags_return_clean_error(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin_route(monkeypatch, "optical_sar")
+    response = client.post(
+        "/api/ask",
+        data={"query": "Fuse optical and SAR images", "modality1": "Optical", "modality2": "Optical"},
+        files={
+            "image1": ("optical.png", png_bytes(), "image/png"),
+            "image2": ("second.png", png_bytes(), "image/png"),
+        },
+    )
+
+    assert_clean_error(response, 422, "optical-sar fusion requires")
+
+
+MOCKED_DISPATCH_CASES = [
+    pytest.param("vqa", "What is visible?", "answer_question", "Salesforce/blip-vqa-base", 1, id="vqa"),
+    pytest.param("captioning", "Describe this image", "caption_image", "Salesforce/blip-image-captioning-base", 1, id="captioning"),
+    pytest.param("grounding", "Highlight the river", "ground_query", "openai/clip-vit-base-patch32 · zero-shot patch similarity", 1, id="grounding"),
+    pytest.param("change_detection", "What changed between these images?", "compare_changes", "openai/clip-vit-base-patch32 · feature difference", 2, id="change-detection"),
+    pytest.param("optical_sar", "Fuse optical and SAR images", "fuse_optical_sar", "BigEarthNet optical-SAR fusion checkpoint", 2, id="optical-sar"),
+]
+
+
+@pytest.mark.parametrize(
+    "task,query,function_name,expected_model,image_count",
+    MOCKED_DISPATCH_CASES,
+)
+def test_mocked_dispatch_returns_contract_trace_and_json_report(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    task: str,
+    query: str,
+    function_name: str,
+    expected_model: str,
+    image_count: int,
+) -> None:
+    route = pin_route(monkeypatch, task)
+    tool_result = {
+        "answer": f"Mock answer for {task}",
+        "evidence_image": Image.new("RGB", (4, 4), (10, 20, 30)),
+        "confidence": 0.81,
+        "confidence_definition": "Mock confidence from the test tool.",
+    }
+    dispatch = Mock(return_value=tool_result)
+    monkeypatch.setattr(backend_main, function_name, dispatch)
+
+    sizes = [(16, 16), (24, 20)] if task == "change_detection" else [(16, 16)] * image_count
+    files = {
+        f"image{index + 1}": (
+            f"image{index + 1}.png",
+            png_bytes(size=size),
+            "image/png",
+        )
+        for index, size in enumerate(sizes)
+    }
+    data = {"query": query}
+    if task == "optical_sar":
+        data.update({"modality1": "Optical", "modality2": "SAR"})
+
+    response = client.post("/api/ask", data=data, files=files)
+
+    assert response.status_code == 200
+    dispatch.assert_called_once()
+    report = response.json()
+    encoded_report = json.dumps(report)
+    assert json.loads(encoded_report)["answer"] == tool_result["answer"]
+    assert report["confidence"] == tool_result["confidence"]
+    assert report["confidence_definition"] == tool_result["confidence_definition"]
+    assert report["evidence_image"].startswith("data:image/png;base64,")
+
+    trace = report["trace"]
+    assert trace["task_detected"] == task
+    assert trace["router_confidence"] == route.confidence
+    assert trace["model_used"] == expected_model
+    assert trace["input_images"] == image_count
+    assert trace["validation_status"] == "passed"
+    assert isinstance(trace["warnings"], list)
+    assert isinstance(trace["latency_ms"], (int, float))
+    assert trace["latency_ms"] >= 0
+    if task == "change_detection":
+        assert any("different dimensions" in warning for warning in trace["warnings"])
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("tool_name", ["vqa", "captioning", "grounding", "change_detection"])
+def test_real_tools_return_four_key_contract_with_numeric_confidence(tool_name: str) -> None:
+    from agent.tools import paired_image, single_image
+
+    image = png_bytes(size=(64, 64))
+    if tool_name == "vqa":
+        result = single_image.answer_question(image, "sample.png", "What is in this image?")
+    elif tool_name == "captioning":
+        result = single_image.caption_image(image, "sample.png")
+    elif tool_name == "grounding":
+        result = single_image.ground_query(image, "sample.png", "water")
+    else:
+        result = paired_image.compare_changes(image, "before.png", image, "after.png")
+
+    assert {"answer", "evidence_image", "confidence", "confidence_definition"} <= result.keys()
+    assert isinstance(result["confidence"], float)
+    assert 0.0 <= result["confidence"] <= 1.0
+
+
+@pytest.mark.integration
+def test_missing_optical_sar_checkpoint_returns_clear_setup_message() -> None:
+    from agent.tools.paired_image import fuse_optical_sar
+
+    checkpoint = Path(__file__).resolve().parents[1] / "models" / "optical_sar_fusion.pt"
+    if checkpoint.exists():
+        pytest.skip("A trained Optical-SAR checkpoint is present; missing-checkpoint behavior does not apply.")
+
+    with pytest.raises(RuntimeError) as error:
+        fuse_optical_sar()
+
+    message = str(error.value).lower()
+    assert "optical" in message and "fusion checkpoint" in message
+    assert "no checkpoint is present" in message
