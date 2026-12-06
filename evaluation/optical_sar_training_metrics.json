@@ -1,0 +1,124 @@
+{
+  "checkpoint_path": "/kaggle/working/Vigyaan/models/optical_sar_fusion.pt",
+  "curve_path": "/kaggle/working/Vigyaan/evaluation/optical_sar_training_curve.png",
+  "num_classes": 17,
+  "class_names": [
+    "Arable land",
+    "Beaches, dunes, sands",
+    "Broad-leaved forest",
+    "Complex cultivation patterns",
+    "Coniferous forest",
+    "Industrial or commercial units",
+    "Inland waters",
+    "Inland wetlands",
+    "Land principally occupied by agriculture, with significant areas of natural vegetation",
+    "Marine waters",
+    "Mixed forest",
+    "Moors, heathland and sclerophyllous vegetation",
+    "Natural grassland and sparsely vegetated areas",
+    "Pastures",
+    "Permanent crops",
+    "Transitional woodland, shrub",
+    "Urban fabric"
+  ],
+  "train_samples": 2500,
+  "val_samples": 500,
+  "before_val": {
+    "label_accuracy": 0.575764705882353,
+    "exact_match_accuracy": 0.0,
+    "micro_f1": 0.2474958263772955,
+    "macro_f1": 0.12289545555536181,
+    "map": 0.23465540079111005,
+    "loss": 0.6892480907440186
+  },
+  "after_val": {
+    "label_accuracy": 0.8971764705882352,
+    "exact_match_accuracy": 0.27,
+    "micro_f1": 0.7456344586728755,
+    "macro_f1": 0.474792758784546,
+    "map": 0.6009870398975451,
+    "loss": 0.23183588290214538
+  },
+  "history": [
+    {
+      "epoch": 1.0,
+      "train_loss": 0.31415645196437836,
+      "val_label_accuracy": 0.882,
+      "val_exact_match_accuracy": 0.236,
+      "val_micro_f1": 0.6937404580152672,
+      "val_macro_f1": 0.39196206172352854,
+      "val_map": 0.5612678405497592,
+      "val_loss": 0.2518574595451355
+    },
+    {
+      "epoch": 2.0,
+      "train_loss": 0.2506421882867813,
+      "val_label_accuracy": 0.8885882352941177,
+      "val_exact_match_accuracy": 0.258,
+      "val_micro_f1": 0.7117199391171994,
+      "val_macro_f1": 0.4308479668905387,
+      "val_map": 0.581347326665939,
+      "val_loss": 0.24244242656230927
+    },
+    {
+      "epoch": 3.0,
+      "train_loss": 0.23201725404262544,
+      "val_label_accuracy": 0.8930588235294118,
+      "val_exact_match_accuracy": 0.258,
+      "val_micro_f1": 0.7297056199821588,
+      "val_macro_f1": 0.47289751971430033,
+      "val_map": 0.5978986720445254,
+      "val_loss": 0.23261271667480468
+    },
+    {
+      "epoch": 4.0,
+      "train_loss": 0.21547482208013535,
+      "val_label_accuracy": 0.8971764705882352,
+      "val_exact_match_accuracy": 0.27,
+      "val_micro_f1": 0.7456344586728755,
+      "val_macro_f1": 0.474792758784546,
+      "val_map": 0.6009870398975451,
+      "val_loss": 0.23183588290214538
+    },
+    {
+      "epoch": 5.0,
+      "train_loss": 0.1982457937479019,
+      "val_label_accuracy": 0.8903529411764706,
+      "val_exact_match_accuracy": 0.252,
+      "val_micro_f1": 0.7219570405727923,
+      "val_macro_f1": 0.44899540622449435,
+      "val_map": 0.5943221725356213,
+      "val_loss": 0.2372122793197632
+    },
+    {
+      "epoch": 6.0,
+      "train_loss": 0.17615037829875946,
+      "val_label_accuracy": 0.8947058823529411,
+      "val_exact_match_accuracy": 0.28,
+      "val_micro_f1": 0.7352854185152322,
+      "val_macro_f1": 0.47814520066907334,
+      "val_map": 0.5906325988113758,
+      "val_loss": 0.241139111161232
+    },
+    {
+      "epoch": 7.0,
+      "train_loss": 0.15581552788615227,
+      "val_label_accuracy": 0.8935294117647059,
+      "val_exact_match_accuracy": 0.26,
+      "val_micro_f1": 0.7346819114629141,
+      "val_macro_f1": 0.4697626910451123,
+      "val_map": 0.5943725809509883,
+      "val_loss": 0.24109126579761506
+    },
+    {
+      "epoch": 8.0,
+      "train_loss": 0.14444781124591827,
+      "val_label_accuracy": 0.8930588235294118,
+      "val_exact_match_accuracy": 0.268,
+      "val_micro_f1": 0.7349081364829396,
+      "val_macro_f1": 0.47975614205771655,
+      "val_map": 0.5929076305864031,
+      "val_loss": 0.2439772375822067
+    }
+  ]
+}
