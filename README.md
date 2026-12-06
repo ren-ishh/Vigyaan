@@ -1,54 +1,146 @@
-# SatQuery AI
+# SatQuery AI (Vigyaan)
 
-SatQuery is an interactive assistant for satellite imagery. A query router chooses a specialist for visual question answering, image captioning, zero-shot grounding, bi-temporal change analysis, or optical–SAR fusion. Results should include visual evidence, honest confidence definitions, and an execution trace.
+SatQuery AI is an interactive assistant for satellite imagery. A query router selects a specialist for visual question answering, image captioning, zero-shot grounding, bi-temporal change analysis, or optical–SAR fusion. Every result includes visual evidence, a confidence definition, and an execution trace.
 
-## Current implementation
+Repository: <https://github.com/ren-ishh/Vigyaan>
 
-- Original HTML/CSS/JS frontend is served by the Python API; the layout and styling are retained.
+## Status
+
+- FastAPI backend serves the original Vigyaan HTML/CSS/JS frontend.
 - Semantic query router with keyword fallback, upload validation for GeoTIFF/PNG/JPEG, and modality checks.
-- Wired BLIP VQA/captioning, CLIP patch grounding, and CLIP feature-difference change analysis. Model-backed analysis needs the optional AI dependencies and checkpoint downloads.
-- Analysis responses include evidence, score definitions, and execution trace. Optical–SAR fusion still needs a trained BigEarthNet checkpoint.
+- BLIP VQA/captioning, CLIP patch grounding, and CLIP feature-difference change detection are wired.
+- Optical–SAR fusion is implemented but needs the trained `models/optical_sar_fusion.pt` checkpoint. Without it, the API returns an explicit setup message instead of a fabricated prediction.
+- Pipeline tests cover health/UI, router classification, validation errors, mocked dispatch, trace/report shape, and optional real-model integration checks.
 
-## Run locally
+## Clean-machine setup
 
-Python 3.10 or newer is recommended. Create and activate a virtual environment, then install dependencies:
+Python 3.10 or newer is required. From a clean machine:
 
 ```bash
+git clone https://github.com/ren-ishh/Vigyaan.git
+cd Vigyaan
+
 python3 -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
+
+# API, image I/O, and test tooling
 pip install -r requirements.txt
+pip install -r requirements-test.txt
+
+# Optional: model inference/training (large downloads)
+pip install -r requirements-ai.txt
+
 uvicorn backend.main:app --reload --port 4000
 ```
 
-Open `http://localhost:4000`. This serves the existing frontend and its API. The lightweight install can validate uploads and route queries, but model analysis needs the optional stack:
+Open <http://localhost:4000>. The lightweight install can validate uploads and route queries. Model-backed analysis requires `requirements-ai.txt`; the first request downloads checkpoints from Hugging Face and needs network access. GPU support is optional for inference and most useful for training.
+
+## Tests
+
+Fast offline suite (no GPU or large model downloads):
 
 ```bash
-pip install -r requirements-ai.txt
-uvicorn backend.main:app --reload --port 4000
+pytest -v -m "not integration"
 ```
 
-The first model-backed request downloads checkpoints from Hugging Face and needs network access. GPU support is optional for basic inference and is most useful for adaptation.
+Real-tool integration checks (may download Hugging Face models and needs `requirements-ai.txt`):
 
-## Execution plan
+```bash
+pytest -v -m integration
+```
 
-The attached seven-day manual is the implementation roadmap, not a record of completed work. Current progress is the foundation, initial single-image tools, a first change-analysis path, routing, and UI integration. Continue in this order:
+Tests live in `tests/test_pipeline.py`. They generate small in-memory PNG fixtures, so they do not require populated `samples/` folders. The integration tests skip fusion-only checks when the trained checkpoint is present and cover the missing-checkpoint fallback when it is absent.
 
-1. **Fusion and adaptation** — implement and train the optical–SAR classifier on a curated BigEarthNet subset, then preserve checkpoints and evaluation evidence.
-2. **Tool refinement** — align change handling and descriptions with registered imagery; improve unsupported-query abstention and modality-aware preprocessing.
-3. **Evaluation** — held-out RSVQA-LR, VRSBench, and CDVQA measurements with reproducible manifests and no fabricated results.
-4. **Demo delivery** — sample inputs, architecture diagram, limitations, and demo runbook.
+## Shared specialist contract
 
-Model checkpoints download from Hugging Face on first use and can be large. Inference, training, and benchmark execution have not been run in this workspace. Do not report accuracy, training, or benchmark results until the corresponding runs have completed and their artifacts are recorded.
+Every specialist tool returns a dictionary with these four required keys:
 
-## Team workflow
+| Key | Meaning |
+| --- | --- |
+| `answer` | Human-readable result or an explicit setup/blocked message. |
+| `evidence_image` | PIL image for the API to overlay/serialize, or `None` when no honest evidence exists. The API returns a `data:image/png;base64,...` URL. |
+| `confidence` | Computed float clamped to `[0.0, 1.0]` when a calibrated score exists. Captioning currently returns `None` rather than inventing a score. |
+| `confidence_definition` | Plain-language explanation of what the score does and does not mean. |
 
-See [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) for the three-person ownership split, accelerated milestone gates, GitHub fork/collaboration steps, and a first-session checklist.
+The API adds an execution `trace` with `task_detected`, `router_confidence`, `model_used`, `input_images`, `validation_status`, `warnings`, `latency_ms`, and router-score details.
+
+## File ownership
+
+| Owner | Files |
+| --- | --- |
+| Member 1 — Lead / integration | `backend/main.py`, `frontend/`, `agent/router.py`, `agent/validation.py`, `agent/trace_logger.py`, `agent/tools/model_cache.py`, `tests/`, `samples/`, `README.md`, `docs/`, `requirements*.txt` |
+| Member 2 — Single-image specialists | `agent/tools/single_image.py` (VQA, captioning, grounding) |
+| Member 3 — Paired imagery and evaluation | `agent/tools/paired_image.py`, `preprocessing/`, `scripts/`, `evaluation/`, `models/` (weights local/Drive only) |
+
+Do not edit another owner's files without coordination. Open small PRs into protected `main`; do not commit datasets, `.env` files, or model weights.
+
+## Model checkpoint placement
+
+The fusion checkpoint is stored outside Git. Copy it from the shared Drive:
+
+```text
+SatQuery_Shared_Artifacts/models/optical_sar_fusion.pt
+        ↓
+models/optical_sar_fusion.pt
+```
+
+Expected local path: `models/optical_sar_fusion.pt` (about 705 MB). It is ignored by `.gitignore` and must never be committed. The training curve and metrics are committed under `evaluation/`. If the checkpoint is missing, `run_optical_sar_fusion` / `/api/ask` returns a clear training/setup message with `confidence = 0.0` and no prediction.
+
+## Demo samples
+
+| Folder | Purpose | Status |
+| --- | --- | --- |
+| `samples/optical/` | Single-image VQA, captioning, grounding | Waiting for final curated images from `SatQuery_Shared_Artifacts/samples/`; `.gitkeep` keeps the folder |
+| `samples/change_pair/` | Aligned before/after pairs | Populated (S2Looking / xBD demo pairs) |
+| `samples/optical_sar_pair/` | Aligned optical/SAR pairs | Populated (BigEarthNet test tiles, including GeoTIFF) |
+
+See `samples/README.md` for naming and provenance guidance. `samples/samples_manifest.json` records the committed demo pairs.
+
+## Benchmark & evaluation
+
+These numbers come only from committed artifacts in `evaluation/`. See `evaluation/README.md` for commands, split manifests, checkpoint hash, and provenance.
+
+### BigEarthNet optical–SAR fusion
+
+Checkpoint: `models/optical_sar_fusion.pt` (local/Drive only) · 17 active classes · threshold `0.50`
+
+| Split | Label accuracy | Exact match | Micro-F1 | Macro-F1 | mAP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Validation before training (500) | 0.5758 | 0.0000 | 0.2475 | 0.1229 | 0.2347 |
+| Validation after training, best epoch 4 (500) | 0.8972 | 0.2700 | 0.7456 | 0.4748 | 0.6010 |
+| Held-out `test` (500) | 0.8571 | 0.1060 | 0.6909 | 0.4552 | 0.5495 |
+
+### Other benchmarks
+
+| Benchmark | Split / model | Result | Status |
+| --- | --- | --- | --- |
+| RSVQA-LR | `dmarsili/RSVQA-LR-2k` validation, n=100, `Salesforce/blip-vqa-base` | exact match `0.2700`, relaxed match `0.2900`, mean confidence `0.6650` | Evaluated |
+| VRSBench | `xiang709/VRSBench`, 250 annotations | — | Pending — awaiting held-out run in `evaluation/` (PNG images not present locally) |
+| CDVQA | TEOChatlas/CDVQA, 39,686 annotations | — | Pending — awaiting held-out run in `evaluation/` (CDVQA images not present locally) |
+
+Do not report new accuracy, F1, or benchmark claims until the corresponding run and artifacts are saved under `evaluation/`.
 
 ## Repository map
 
-- `backend/main.py` — API and static frontend server
-- `agent/` — routing, input validation, and trace construction
-- `preprocessing/`, `models/`, `evaluation/`, `scripts/`, `docs/` — specialist and reproducibility modules; `models/`, `evaluation/`, and `scripts/` are placeholders for the planned work below
-- `frontend/` — existing Vigyaan HTML/CSS/JS interface, now connected to the API
+- `backend/main.py` — FastAPI app, `/api/ask`, `/api/health`, static frontend server
+- `agent/` — router, validation, trace logger, model cache, specialist tools
+- `preprocessing/` — GeoTIFF/SAR/optical loading, normalization, pair resizing
+- `scripts/` — fusion training and benchmark evaluation commands
+- `evaluation/` — committed metrics, split manifests, training curve, provenance
+- `samples/` — small demo pairs and sample-input guidance
+- `tests/` — offline pipeline tests plus optional integration checks
+- `models/` — local-only checkpoint placement (weights are never committed)
+- `frontend/` — existing Vigyaan interface connected to the API
 
-The runtime stack is Python/FastAPI only; the old empty Node scaffold was removed.
+## Team workflow
+
+See [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) for ownership, branch/PR rules, milestone gates, and the first-session checklist.
+
+## Known limitations
+
+- Change-detection captions are model-generated and can be inaccurate on aerial imagery; treat them as a visual-change hint, not a semantic change classification.
+- Captioning does not currently report a numeric confidence; it returns `None` with an explicit definition.
+- Optical–SAR fusion predictions require the trained checkpoint; without it, the app reports the setup requirement.
+- GeoTIFF preprocessing produces display/CLIP-ready previews, not radiometrically calibrated surface reflectance.
+- Model checkpoints download from Hugging Face on first use and may be large.
