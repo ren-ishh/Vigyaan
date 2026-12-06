@@ -1,0 +1,164 @@
+{
+  "generated_at_utc": "2026-12-06T18:33:43.220708+00:00",
+  "checkpoint": {
+    "path": "models/optical_sar_fusion.pt",
+    "exists": true,
+    "size_bytes": 705586585,
+    "sha256": "951c197b7b674e75bf34dc20baf5d2ab8e6849746d4b14493bed3bc86aa2b2c8"
+  },
+  "commands": {
+    "train_kaggle_t4x2": "python scripts/train_optical_sar.py --data-source lmdb --max-train-samples 2500 --max-val-samples 500 --epochs 8 --batch-size 32",
+    "evaluate_bigearthnet_test": "python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500",
+    "evaluate_with_rsvqa": "python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500 --eval-rsvqa --rsvqa-limit 100"
+  },
+  "benchmarks": {
+    "BigEarthNet": {
+      "status": "evaluated",
+      "dataset": "BigEarthNet v2.0 (reBEN Lithuania Summer LMDB)",
+      "split": "test",
+      "num_evaluated": 500,
+      "threshold": 0.5,
+      "metrics": {
+        "label_accuracy": 0.8570588235294118,
+        "exact_match_accuracy": 0.106,
+        "micro_f1": 0.6909183413889596,
+        "macro_f1": 0.4551807362430768,
+        "map": 0.5494836922471351,
+        "loss": 0.315337201833725
+      },
+      "checkpoint_val_metrics": {
+        "before_val": {
+          "label_accuracy": 0.575764705882353,
+          "exact_match_accuracy": 0.0,
+          "micro_f1": 0.2474958263772955,
+          "macro_f1": 0.12289545555536181,
+          "map": 0.23465540079111005,
+          "loss": 0.6892480907440186
+        },
+        "after_val": {
+          "label_accuracy": 0.8971764705882352,
+          "exact_match_accuracy": 0.27,
+          "micro_f1": 0.7456344586728755,
+          "macro_f1": 0.474792758784546,
+          "map": 0.6009870398975451,
+          "loss": 0.23183588290214538
+        },
+        "history": [
+          {
+            "epoch": 1.0,
+            "train_loss": 0.31415645196437836,
+            "val_label_accuracy": 0.882,
+            "val_exact_match_accuracy": 0.236,
+            "val_micro_f1": 0.6937404580152672,
+            "val_macro_f1": 0.39196206172352854,
+            "val_map": 0.5612678405497592,
+            "val_loss": 0.2518574595451355
+          },
+          {
+            "epoch": 2.0,
+            "train_loss": 0.2506421882867813,
+            "val_label_accuracy": 0.8885882352941177,
+            "val_exact_match_accuracy": 0.258,
+            "val_micro_f1": 0.7117199391171994,
+            "val_macro_f1": 0.4308479668905387,
+            "val_map": 0.581347326665939,
+            "val_loss": 0.24244242656230927
+          },
+          {
+            "epoch": 3.0,
+            "train_loss": 0.23201725404262544,
+            "val_label_accuracy": 0.8930588235294118,
+            "val_exact_match_accuracy": 0.258,
+            "val_micro_f1": 0.7297056199821588,
+            "val_macro_f1": 0.47289751971430033,
+            "val_map": 0.5978986720445254,
+            "val_loss": 0.23261271667480468
+          },
+          {
+            "epoch": 4.0,
+            "train_loss": 0.21547482208013535,
+            "val_label_accuracy": 0.8971764705882352,
+            "val_exact_match_accuracy": 0.27,
+            "val_micro_f1": 0.7456344586728755,
+            "val_macro_f1": 0.474792758784546,
+            "val_map": 0.6009870398975451,
+            "val_loss": 0.23183588290214538
+          }
+        ]
+      }
+    },
+    "RSVQA-LR": {
+      "status": "evaluated",
+      "dataset": "dmarsili/RSVQA-LR-2k",
+      "split": "validation",
+      "model": "Salesforce/blip-vqa-base",
+      "num_evaluated": 100,
+      "exact_match_accuracy": 0.27,
+      "relaxed_match_accuracy": 0.29,
+      "mean_confidence": 0.6650128510308763,
+      "category_breakdown": {
+        "yes_no": {
+          "count": 58,
+          "exact_match_accuracy": 0.41379310344827586
+        },
+        "rural_urban": {
+          "count": 2,
+          "exact_match_accuracy": 1.0
+        },
+        "numeric": {
+          "count": 40,
+          "exact_match_accuracy": 0.025
+        }
+      }
+    },
+    "CDVQA": {
+      "status": "blocked_missing_images",
+      "dataset": "CDVQA (via TEOChatlas)",
+      "annotation_rows": 39686,
+      "reason": "CDVQA.json references TEOChatlas/eval/External_images/CDVQA/*_1.png and *_2.png, which are not present in datasets/cdvqa/eval/TEOChatlas_images/ (only fMoW, QFabric, S2Looking, xBD are extracted)."
+    },
+    "VRSBench": {
+      "status": "blocked_missing_images",
+      "dataset": "xiang709/VRSBench",
+      "annotation_rows": 250,
+      "reason": "vrsbench_250.json is present locally, but the corresponding VRSBench PNG image files were not downloaded."
+    }
+  },
+  "demo_optical_sar_checks": [
+    {
+      "id": "pair_01",
+      "ground_truth_labels": [
+        "Complex cultivation patterns",
+        "Land principally occupied by agriculture, with significant areas of natural vegetation",
+        "Mixed forest",
+        "Pastures",
+        "Urban fabric"
+      ],
+      "answer": "Predicted BigEarthNet land-cover classes: Land principally occupied by agriculture, with significant areas of natural vegetation (94.0%), Complex cultivation patterns (80.1%), Pastures (52.0%).",
+      "confidence": 0.9399051070213318
+    },
+    {
+      "id": "pair_02",
+      "ground_truth_labels": [
+        "Arable land",
+        "Complex cultivation patterns",
+        "Coniferous forest",
+        "Mixed forest"
+      ],
+      "answer": "Predicted BigEarthNet land-cover classes: Arable land (98.4%), Mixed forest (78.1%), Complex cultivation patterns (63.8%).",
+      "confidence": 0.9837484359741211
+    },
+    {
+      "id": "pair_03",
+      "ground_truth_labels": [
+        "Broad-leaved forest",
+        "Complex cultivation patterns",
+        "Inland waters",
+        "Land principally occupied by agriculture, with significant areas of natural vegetation",
+        "Pastures"
+      ],
+      "answer": "Predicted BigEarthNet land-cover classes: Complex cultivation patterns (92.6%), Land principally occupied by agriculture, with significant areas of natural vegetation (92.1%), Pastures (69.7%), Broad-leaved forest (55.0%).",
+      "confidence": 0.926132082939148
+    }
+  ]
+}
