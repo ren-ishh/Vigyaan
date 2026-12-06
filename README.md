@@ -133,6 +133,10 @@ Do not report new accuracy, F1, or benchmark claims until the corresponding run 
 - `models/` — local-only checkpoint placement (weights are never committed)
 - `frontend/` — existing Vigyaan interface connected to the API
 
+## Demo rehearsal
+
+See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the 5-minute rehearsal script: exact prompts, expected outputs for all five routes, failure fallbacks, and judge Q&A.
+
 ## Team workflow
 
 See [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) for ownership, branch/PR rules, milestone gates, and the first-session checklist.
