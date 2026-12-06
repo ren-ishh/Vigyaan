@@ -1,0 +1,74 @@
+{
+  "change_pair": [
+    {
+      "id": "pair_01",
+      "description": "S2Looking bi-temporal optical pair 1011_11",
+      "before": "samples/change_pair/pair_01_before.png",
+      "after": "samples/change_pair/pair_01_after.png",
+      "source_before": "datasets/cdvqa/eval/TEOChatlas_images/S2Looking/1011_11_1.png",
+      "source_after": "datasets/cdvqa/eval/TEOChatlas_images/S2Looking/1011_11_2.png"
+    },
+    {
+      "id": "pair_02",
+      "description": "S2Looking bi-temporal optical pair 1023_13",
+      "before": "samples/change_pair/pair_02_before.png",
+      "after": "samples/change_pair/pair_02_after.png",
+      "source_before": "datasets/cdvqa/eval/TEOChatlas_images/S2Looking/1023_13_1.png",
+      "source_after": "datasets/cdvqa/eval/TEOChatlas_images/S2Looking/1023_13_2.png"
+    },
+    {
+      "id": "pair_03",
+      "description": "xBD Guatemala volcano pre/post disaster pair",
+      "before": "samples/change_pair/pair_03_before.png",
+      "after": "samples/change_pair/pair_03_after.png",
+      "source_before": "datasets/cdvqa/eval/TEOChatlas_images/xBD/guatemala-volcano_00000003_pre_disaster_top_left_bottom_left.png",
+      "source_after": "datasets/cdvqa/eval/TEOChatlas_images/xBD/guatemala-volcano_00000003_post_disaster_top_left_bottom_left.png"
+    }
+  ],
+  "optical_sar_pair": [
+    {
+      "id": "pair_01",
+      "split": "test",
+      "patch_id": "S2B_MSIL2A_20170808T094029_N9999_R036_T35ULA_23_32",
+      "s1_name": "S1A_IW_GRDH_1SDV_20170808T043459_35ULA_23_32",
+      "labels": [
+        "Complex cultivation patterns",
+        "Land principally occupied by agriculture, with significant areas of natural vegetation",
+        "Mixed forest",
+        "Pastures",
+        "Urban fabric"
+      ],
+      "optical": "samples/optical_sar_pair/pair_01_optical.png",
+      "sar": "samples/optical_sar_pair/pair_01_sar.png"
+    },
+    {
+      "id": "pair_02",
+      "split": "test",
+      "patch_id": "S2B_MSIL2A_20170808T094029_N9999_R036_T35ULA_23_24",
+      "s1_name": "S1A_IW_GRDH_1SDV_20170808T043459_35ULA_23_24",
+      "labels": [
+        "Arable land",
+        "Complex cultivation patterns",
+        "Coniferous forest",
+        "Mixed forest"
+      ],
+      "optical": "samples/optical_sar_pair/pair_02_optical.png",
+      "sar": "samples/optical_sar_pair/pair_02_sar.png"
+    },
+    {
+      "id": "pair_03",
+      "split": "test",
+      "patch_id": "S2B_MSIL2A_20170808T094029_N9999_R036_T35ULA_23_35",
+      "s1_name": "S1A_IW_GRDH_1SDV_20170808T043524_35ULA_23_35",
+      "labels": [
+        "Broad-leaved forest",
+        "Complex cultivation patterns",
+        "Inland waters",
+        "Land principally occupied by agriculture, with significant areas of natural vegetation",
+        "Pastures"
+      ],
+      "optical": "samples/optical_sar_pair/pair_03_optical.tif",
+      "sar": "samples/optical_sar_pair/pair_03_sar.tif"
+    }
+  ]
+}

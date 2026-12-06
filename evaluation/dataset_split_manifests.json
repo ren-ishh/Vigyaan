@@ -1,0 +1,40 @@
+{
+  "bigearthnet": {
+    "local_path": "datasets/bigearthnet_subset/",
+    "format": "LMDB + Parquet (reBEN Lithuania Summer Subset)",
+    "total_rows": 8775,
+    "splits": {
+      "train": 4206,
+      "validation": 2418,
+      "test": 2151
+    },
+    "num_classes": 17
+  },
+  "rsvqa_lr": {
+    "local_path": "datasets/rsvqa_lr/",
+    "source": "dmarsili/RSVQA-LR-2k",
+    "splits": {
+      "validation": 2000
+    },
+    "images_present": true
+  },
+  "cdvqa": {
+    "local_path": "datasets/cdvqa/",
+    "annotations_file": "datasets/cdvqa/eval/CDVQA.json",
+    "annotation_rows": 39686,
+    "external_cdvqa_images_present": false,
+    "available_teochatlas_subsets": [
+      "QFabric",
+      "S2Looking",
+      "fMoW",
+      "xBD"
+    ]
+  },
+  "vrsbench": {
+    "local_path": "datasets/vrsbench/",
+    "annotations_file": "datasets/vrsbench/vrsbench_250.json",
+    "annotation_rows": 250,
+    "images_present": false,
+    "local_image_count": 0
+  }
+}
