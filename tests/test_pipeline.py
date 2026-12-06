@@ -123,24 +123,56 @@ def test_health_endpoint_returns_200(client: TestClient) -> None:
     assert response.json()["status"] == "ok"
 
 
+def test_frontend_root_serves_html(client: TestClient) -> None:
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "Vigyaan" in response.text
+
+
 def test_empty_prompt_returns_clean_error(client: TestClient) -> None:
     response = client.post("/api/ask", data={"query": "   "})
 
     assert_clean_error(response, 400, "enter a question")
 
 
-def test_invalid_file_extension_returns_clean_error(
+@pytest.mark.parametrize(
+    "filename,mime_type,content,expected_text",
+    [
+        pytest.param("notes.txt", "text/plain", b"not an image", "unsupported file type", id="txt"),
+        pytest.param("report.pdf", "application/pdf", b"%PDF-1.4", "unsupported file type", id="pdf"),
+        pytest.param("scene.bmp", "image/bmp", b"bmp bytes", "unsupported file type", id="bmp"),
+        pytest.param("empty.png", "image/png", b"", "could not be opened as a valid image", id="empty-png"),
+        pytest.param("broken.png", "image/png", b"not a png", "could not be opened as a valid image", id="corrupt-png"),
+    ],
+)
+def test_invalid_or_corrupt_upload_returns_clean_error(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    mime_type: str,
+    content: bytes,
+    expected_text: str,
 ) -> None:
     pin_route(monkeypatch, "vqa")
     response = client.post(
         "/api/ask",
         data={"query": "What is visible?"},
-        files={"image1": ("scene.bmp", png_bytes(), "image/bmp")},
+        files={"image1": (filename, content, mime_type)},
     )
 
-    assert_clean_error(response, 422, "unsupported file type")
+    assert_clean_error(response, 422, expected_text)
+
+
+def test_missing_image_for_single_image_task_returns_clean_error(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin_route(monkeypatch, "vqa")
+    response = client.post("/api/ask", data={"query": "What is visible?"})
+
+    assert_clean_error(response, 422, "upload at least one image")
 
 
 def test_corrupt_geotiff_returns_clean_error(
@@ -260,7 +292,7 @@ def test_mocked_dispatch_returns_contract_trace_and_json_report(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("tool_name", ["vqa", "captioning", "grounding", "change_detection"])
-def test_real_tools_return_four_key_contract_with_numeric_confidence(tool_name: str) -> None:
+def test_real_tools_return_four_key_contract_with_honest_confidence(tool_name: str) -> None:
     from agent.tools import paired_image, single_image
 
     image = png_bytes(size=(64, 64))
@@ -274,8 +306,13 @@ def test_real_tools_return_four_key_contract_with_numeric_confidence(tool_name: 
         result = paired_image.compare_changes(image, "before.png", image, "after.png")
 
     assert {"answer", "evidence_image", "confidence", "confidence_definition"} <= result.keys()
-    assert isinstance(result["confidence"], float)
-    assert 0.0 <= result["confidence"] <= 1.0
+    if tool_name == "captioning":
+        # Member 2 reports None for captions instead of inventing a calibrated score.
+        assert result["confidence"] is None
+        assert "not reported" in result["confidence_definition"].lower()
+    else:
+        assert isinstance(result["confidence"], float)
+        assert 0.0 <= result["confidence"] <= 1.0
 
 
 @pytest.mark.integration
@@ -286,9 +323,20 @@ def test_missing_optical_sar_checkpoint_returns_clear_setup_message() -> None:
     if checkpoint.exists():
         pytest.skip("A trained Optical-SAR checkpoint is present; missing-checkpoint behavior does not apply.")
 
-    with pytest.raises(RuntimeError) as error:
-        fuse_optical_sar()
+    image = png_bytes(size=(32, 32))
+    result = fuse_optical_sar(
+        image,
+        "optical.png",
+        image,
+        "sar.png",
+        ["Optical", "SAR"],
+    )
 
-    message = str(error.value).lower()
-    assert "optical" in message and "fusion checkpoint" in message
-    assert "no checkpoint is present" in message
+    assert {"answer", "evidence_image", "confidence", "confidence_definition"} <= result.keys()
+    assert isinstance(result["confidence"], float)
+    assert result["confidence"] == 0.0
+    assert result["evidence_image"] is None
+    message = result["answer"].lower()
+    assert "optical" in message and "checkpoint" in message
+    assert "train" in message or "place" in message
+    assert "missing" in result["confidence_definition"].lower()
