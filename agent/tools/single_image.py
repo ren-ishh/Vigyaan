@@ -18,6 +18,9 @@ CAPTION_CONFIDENCE_DEFINITION = (
     "Mean softmax probability across generated BLIP-image-captioning tokens; "
     "reflects token-level generation likelihood, not semantic caption accuracy."
 )
+GROUNDING_CONFIDENCE_DEFINITION = (
+    "Maximum CLIP image-text cosine similarity across image grid patches (zero-shot patch grounding)."
+)
 _TIFF_SUFFIXES = {".tif", ".tiff"}
 
 
@@ -157,21 +160,150 @@ def caption_image(data: bytes, filename: str) -> dict[str, Any]:
             "evidence_image": image}
 
 
-def ground_query(data: bytes, filename: str, query: str, grid_size: int = 8) -> dict[str, Any]:
-    import torch
-
-    processor, model, device = load_clip_model()
-    image = load_rgb(data, filename)
+def _build_grid_patches(
+    image: Image.Image,
+    grid_size: int,
+) -> tuple[list[Image.Image], list[tuple[int, int, int, int]]]:
+    """Split an RGB image into a grid_size x grid_size list of crops and xyxy boxes."""
+    if grid_size < 1:
+        raise ValueError(f"grid_size must be at least 1, got {grid_size}.")
     width, height = image.size
     cell_w, cell_h = width / grid_size, height / grid_size
     patches: list[Image.Image] = []
     boxes: list[tuple[int, int, int, int]] = []
     for row in range(grid_size):
         for col in range(grid_size):
-            box = (round(col * cell_w), round(row * cell_h),
-                   round((col + 1) * cell_w), round((row + 1) * cell_h))
+            box = (
+                round(col * cell_w),
+                round(row * cell_h),
+                round((col + 1) * cell_w),
+                round((row + 1) * cell_h),
+            )
             boxes.append(box)
             patches.append(image.crop(box))
+    return patches, boxes
+
+
+def _render_grounding_overlay(
+    image: Image.Image,
+    boxes: list[tuple[int, int, int, int]],
+    scores: np.ndarray,
+) -> Image.Image:
+    """Render a semi-transparent patch similarity heatmap and highlight top-scoring box(es)."""
+    base = image.convert("RGBA")
+    tint = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(tint)
+
+    min_score = float(scores.min())
+    max_score = float(scores.max())
+    span = max(max_score - min_score, 1e-6)
+    best_index = int(scores.argmax())
+    box_width = max(3, base.width // 160)
+
+    for idx, (box, score) in enumerate(zip(boxes, scores)):
+        rel = float(np.clip((float(score) - min_score) / span, 0.0, 1.0))
+        if rel <= 0.15:
+            continue
+        alpha = int(round(145 * (rel ** 1.4)))
+        green = int(round(200 * (1.0 - rel)))
+        draw.rectangle(box, fill=(255, green, 30, alpha))
+        if idx != best_index and rel >= 0.88:
+            draw.rectangle(box, outline=(255, 180, 40, 200), width=max(2, box_width - 1))
+
+    draw.rectangle(boxes[best_index], outline=(255, 45, 35, 245), width=box_width)
+    return Image.alpha_composite(base, tint).convert("RGB")
+
+
+def run_grounding(
+    image_or_data: ImageSource | Image.Image,
+    query_or_filename: str,
+    query: str | int | None = None,
+    *,
+    grid_size: int = 12,
+) -> dict[str, Any]:
+    """Locate the query in a single optical image via fine-grid CLIP patch cosine similarity."""
+    import torch
+    import torch.nn.functional as F
+
+    if isinstance(query, int):
+        grid_size = query
+        query = None
+
+    if query is not None:
+        source: ImageSource | Image.Image = image_or_data
+        filename: str | None = query_or_filename
+        resolved_query = query
+    else:
+        source = image_or_data
+        filename = None
+        resolved_query = query_or_filename
+
+    cleaned_query = resolved_query.strip()
+    if not cleaned_query:
+        raise ValueError("Query must be a non-empty string.")
+
+    image, _ = _load_image_and_evidence(source, filename)
+    patches, boxes = _build_grid_patches(image, grid_size)
+
+    processor, model, device = load_clip_model()
+    inputs = processor(text=[cleaned_query], images=patches, return_tensors="pt", padding=True).to(device)
+    with torch.inference_mode():
+        outputs = model(**inputs)
+        image_embeds = getattr(outputs, "image_embeds", None)
+        text_embeds = getattr(outputs, "text_embeds", None)
+        if image_embeds is None or text_embeds is None:
+            raw_img = model.get_image_features(pixel_values=inputs["pixel_values"])
+            raw_txt = model.get_text_features(
+                input_ids=inputs["input_ids"],
+                attention_mask=inputs["attention_mask"],
+            )
+            image_embeds = (
+                raw_img
+                if isinstance(raw_img, torch.Tensor)
+                else getattr(raw_img, "image_embeds", raw_img.pooler_output)
+            )
+            text_embeds = (
+                raw_txt
+                if isinstance(raw_txt, torch.Tensor)
+                else getattr(raw_txt, "text_embeds", raw_txt.pooler_output)
+            )
+        image_embeds = F.normalize(image_embeds.float(), dim=-1)
+        text_embeds = F.normalize(text_embeds.float(), dim=-1)
+        cosine_scores = (image_embeds @ text_embeds[0]).detach().cpu().numpy()
+
+    best_index = int(cosine_scores.argmax())
+    peak_cosine = float(np.clip(float(cosine_scores[best_index]), 0.0, 1.0))
+
+    width, height = image.size
+    bx1, by1, bx2, by2 = boxes[best_index]
+    norm_box = [
+        round(bx1 / width, 4),
+        round(by1 / height, 4),
+        round(bx2 / width, 4),
+        round(by2 / height, 4),
+    ]
+
+    overlay = _render_grounding_overlay(image, boxes, cosine_scores)
+    evidence_image = _encode_png_data_url(overlay)
+    answer = (
+        f"Most relevant region for '{cleaned_query}' located at normalized box "
+        f"[{norm_box[0]:.4f}, {norm_box[1]:.4f}, {norm_box[2]:.4f}, {norm_box[3]:.4f}]."
+    )
+    return {
+        "answer": answer,
+        "evidence_image": evidence_image,
+        "confidence": peak_cosine,
+        "confidence_definition": GROUNDING_CONFIDENCE_DEFINITION,
+    }
+
+
+def ground_query(data: bytes, filename: str, query: str, grid_size: int = 8) -> dict[str, Any]:
+    import torch
+
+    processor, model, device = load_clip_model()
+    image = load_rgb(data, filename)
+    width, _ = image.size
+    patches, boxes = _build_grid_patches(image, grid_size)
     inputs = processor(text=[query], images=patches, return_tensors="pt", padding=True).to(device)
     with torch.inference_mode():
         outputs = model(**inputs)
