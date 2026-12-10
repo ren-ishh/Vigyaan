@@ -14,6 +14,10 @@ from preprocessing.image_io import ImageSource, load_rgb
 from agent.tools.model_cache import load_blip_models, load_clip_model
 
 VQA_CONFIDENCE_DEFINITION = "Mean softmax probability across generated BLIP-VQA answer tokens."
+CAPTION_CONFIDENCE_DEFINITION = (
+    "Mean softmax probability across generated BLIP-image-captioning tokens; "
+    "reflects token-level generation likelihood, not semantic caption accuracy."
+)
 _TIFF_SUFFIXES = {".tif", ".tiff"}
 
 
@@ -24,27 +28,41 @@ def _encode_png_data_url(image: Image.Image) -> str:
     return "data:image/png;base64," + b64encode(buffer.getvalue()).decode("ascii")
 
 
-def _execute_vqa(image: Image.Image, question: str) -> tuple[str, float]:
-    """Run BLIP-VQA inference and return (answer, mean token softmax probability)."""
+def _load_image_and_evidence(
+    source: ImageSource | Image.Image,
+    filename: str | None = None,
+) -> tuple[Image.Image, str]:
+    """Load an RGB PIL image and return (image, path-or-base64-PNG evidence string)."""
+    if isinstance(source, Image.Image):
+        image = source.convert("RGB")
+        return image, _encode_png_data_url(image)
+
+    image = load_rgb(source, filename)
+    if isinstance(source, (str, Path)) and Path(source).suffix.lower() not in _TIFF_SUFFIXES:
+        return image, str(source)
+    return image, _encode_png_data_url(image)
+
+
+def _generate_with_token_confidence(
+    processor: Any,
+    model: Any,
+    encoded: Any,
+    *,
+    max_new_tokens: int,
+) -> tuple[str, float]:
+    """Run deterministic BLIP generation and return (decoded text, mean token softmax probability)."""
     import torch
 
-    cleaned_question = question.strip()
-    if not cleaned_question:
-        raise ValueError("Question must be a non-empty string.")
-
-    processor, model, _ = load_blip_models()
-    device = next(model.parameters()).device
-    encoded = processor(image, cleaned_question, return_tensors="pt").to(device)
     with torch.inference_mode():
         generated = model.generate(
             **encoded,
-            max_new_tokens=40,
+            max_new_tokens=max_new_tokens,
             do_sample=False,
             return_dict_in_generate=True,
             output_scores=True,
         )
 
-    answer = processor.decode(generated.sequences[0], skip_special_tokens=True).strip()
+    text = processor.decode(generated.sequences[0], skip_special_tokens=True).strip()
     confidence = 0.0
     if generated.scores:
         token_ids = generated.sequences[0, -len(generated.scores):]
@@ -54,7 +72,19 @@ def _execute_vqa(image: Image.Image, question: str) -> tuple[str, float]:
         ]
         if token_probabilities:
             confidence = float(np.clip(np.mean(token_probabilities), 0.0, 1.0))
-    return answer, confidence
+    return text, confidence
+
+
+def _execute_vqa(image: Image.Image, question: str) -> tuple[str, float]:
+    """Run BLIP-VQA inference and return (answer, mean token softmax probability)."""
+    cleaned_question = question.strip()
+    if not cleaned_question:
+        raise ValueError("Question must be a non-empty string.")
+
+    processor, model, _ = load_blip_models()
+    device = next(model.parameters()).device
+    encoded = processor(image, cleaned_question, return_tensors="pt").to(device)
+    return _generate_with_token_confidence(processor, model, encoded, max_new_tokens=40)
 
 
 def run_vqa(
@@ -72,16 +102,7 @@ def run_vqa(
         filename = None
         resolved_question = question_or_filename
 
-    if isinstance(source, Image.Image):
-        image = source.convert("RGB")
-        evidence_image: str | None = _encode_png_data_url(image)
-    else:
-        image = load_rgb(source, filename)
-        if isinstance(source, (str, Path)) and Path(source).suffix.lower() not in _TIFF_SUFFIXES:
-            evidence_image = str(source)
-        else:
-            evidence_image = _encode_png_data_url(image)
-
+    image, evidence_image = _load_image_and_evidence(source, filename)
     answer, confidence = _execute_vqa(image, resolved_question)
     return {
         "answer": answer,
@@ -100,6 +121,24 @@ def answer_question(data: bytes, filename: str, question: str) -> dict[str, Any]
         "confidence": confidence,
         "confidence_definition": VQA_CONFIDENCE_DEFINITION,
         "evidence_image": image,
+    }
+
+
+def run_captioning(
+    image_or_data: ImageSource | Image.Image,
+    filename: str | None = None,
+) -> dict[str, Any]:
+    """Generate a scene caption using Salesforce/blip-image-captioning-base with token confidence."""
+    image, evidence_image = _load_image_and_evidence(image_or_data, filename)
+    processor, _, model = load_blip_models()
+    device = next(model.parameters()).device
+    encoded = processor(image, return_tensors="pt").to(device)
+    caption, confidence = _generate_with_token_confidence(processor, model, encoded, max_new_tokens=50)
+    return {
+        "answer": caption,
+        "evidence_image": evidence_image,
+        "confidence": confidence,
+        "confidence_definition": CAPTION_CONFIDENCE_DEFINITION,
     }
 
 
