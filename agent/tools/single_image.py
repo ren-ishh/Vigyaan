@@ -146,18 +146,22 @@ def run_captioning(
 
 
 def caption_image(data: bytes, filename: str) -> dict[str, Any]:
-    import torch
-
-    processor, _, model = load_blip_models()
+    """Backend-compatible captioning wrapper with token likelihood confidence."""
     image = load_rgb(data, filename)
+    processor, _, model = load_blip_models()
     encoded = processor(image, return_tensors="pt").to(next(model.parameters()).device)
-    with torch.inference_mode():
-        sequence = model.generate(**encoded, max_new_tokens=50, do_sample=False,
-                                  return_dict_in_generate=True, output_scores=True)
-    caption = processor.decode(sequence.sequences[0], skip_special_tokens=True)
-    return {"answer": caption, "confidence": None,
-            "confidence_definition": "Not reported; caption generation score is not calibrated.",
-            "evidence_image": image}
+    caption, confidence = _generate_with_token_confidence(
+        processor,
+        model,
+        encoded,
+        max_new_tokens=50,
+    )
+    return {
+        "answer": caption,
+        "confidence": confidence,
+        "confidence_definition": CAPTION_CONFIDENCE_DEFINITION,
+        "evidence_image": image,
+    }
 
 
 def _build_grid_patches(
