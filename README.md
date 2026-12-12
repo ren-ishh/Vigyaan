@@ -107,15 +107,15 @@ Checkpoint: `models/optical_sar_fusion.pt` (local/Drive only) · 17 active class
 
 | Split | Label accuracy | Exact match | Micro-F1 | Macro-F1 | mAP |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Validation before training (500) | 0.5758 | 0.0000 | 0.2475 | 0.1229 | 0.2347 |
-| Validation after training, best epoch 4 (500) | 0.8972 | 0.2700 | 0.7456 | 0.4748 | 0.6010 |
-| Held-out `test` (500) | 0.8571 | 0.1060 | 0.6909 | 0.4552 | 0.5495 |
+| Validation before training (500) | 0.6802 | 0.0000 | 0.3171 | 0.1311 | 0.2396 |
+| Validation after training, best epoch 6 (500) | 0.8927 | 0.2660 | 0.7422 | 0.4930 | 0.6090 |
+| Held-out `test` (500) | 0.8652 | 0.1160 | 0.7142 | 0.4954 | 0.5892 |
 
 ### Other benchmarks
 
 | Benchmark | Split / model | Result | Status |
 | --- | --- | --- | --- |
-| RSVQA-LR | `dmarsili/RSVQA-LR-2k` validation, n=100, `Salesforce/blip-vqa-base` | exact match `0.2700`, relaxed match `0.2900`, mean confidence `0.6650` | Evaluated |
+| RSVQA-LR | Image-held-out validation, n=391, `models/blip_vqa_rsvqa` | exact match `0.7391`, relaxed match `0.7494`, mean confidence `0.9271` | Evaluated; checkpoint and split manifest local/Drive only |
 | VRSBench | `xiang709/VRSBench`, 250 annotations | — | Pending — awaiting held-out run in `evaluation/` (PNG images not present locally) |
 | CDVQA | TEOChatlas/CDVQA, 39,686 annotations | — | Pending — awaiting held-out run in `evaluation/` (CDVQA images not present locally) |
 
