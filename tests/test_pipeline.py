@@ -290,6 +290,27 @@ def test_mocked_dispatch_returns_contract_trace_and_json_report(
         assert any("different dimensions" in warning for warning in trace["warnings"])
 
 
+def test_caption_wrapper_returns_token_confidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent.tools import single_image
+
+    model = Mock()
+    model.parameters.return_value = [Mock(device="cpu")]
+    processor = Mock()
+    monkeypatch.setattr(single_image, "load_blip_models", lambda: (processor, None, model))
+    monkeypatch.setattr(
+        single_image,
+        "_generate_with_token_confidence",
+        lambda *_args, **_kwargs: ("Mock caption", 0.73),
+    )
+
+    result = single_image.caption_image(png_bytes(), "sample.png")
+
+    assert result["answer"] == "Mock caption"
+    assert result["confidence"] == 0.73
+    assert isinstance(result["evidence_image"], Image.Image)
+    assert "token" in result["confidence_definition"].lower()
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("tool_name", ["vqa", "captioning", "grounding", "change_detection"])
 def test_real_tools_return_four_key_contract_with_honest_confidence(tool_name: str) -> None:
