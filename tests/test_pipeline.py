@@ -306,13 +306,10 @@ def test_real_tools_return_four_key_contract_with_honest_confidence(tool_name: s
         result = paired_image.compare_changes(image, "before.png", image, "after.png")
 
     assert {"answer", "evidence_image", "confidence", "confidence_definition"} <= result.keys()
+    assert isinstance(result["confidence"], float)
+    assert 0.0 <= result["confidence"] <= 1.0
     if tool_name == "captioning":
-        # Member 2 reports None for captions instead of inventing a calibrated score.
-        assert result["confidence"] is None
-        assert "not reported" in result["confidence_definition"].lower()
-    else:
-        assert isinstance(result["confidence"], float)
-        assert 0.0 <= result["confidence"] <= 1.0
+        assert "token" in result["confidence_definition"].lower()
 
 
 @pytest.mark.integration
