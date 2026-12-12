@@ -18,6 +18,7 @@
   const windCanvas = document.getElementById("wind-canvas");
   const ringCanvas = document.getElementById("ring-3d-canvas");
 
+  const audioHint = document.getElementById("audio-hint");
   const soundBtn = document.getElementById("intro-sound-btn");
   const appRoot = document.querySelector(".app");
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -870,7 +871,7 @@
       this.stop(0.05);
 
       const ctx = this.ensureContext();
-      if (!ctx) return;
+      if (!ctx) return false;
 
       if (ctx.state === "suspended" && !fromUserGesture) {
         this.bindAutoUnlock();
@@ -892,6 +893,7 @@
 
       this.showAudioHint(false);
       this.beginPlayback(introStartPerf);
+      return true;
     }
 
     beginPlayback(introStartPerf) {
