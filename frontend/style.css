@@ -122,6 +122,32 @@ dl{margin:0;}
   padding:16px 8px 4px;
   margin-top:14px;
 }
+
+.replay-intro-sidebar-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:44px;
+  margin-top:12px;
+  padding:8px 12px;
+  border:1px solid rgba(148,163,184,0.28);
+  border-radius:999px;
+  background:rgba(56,189,248,0.08);
+  color:#cbd5e1;
+  font:inherit;
+  font-size:0.78rem;
+  cursor:pointer;
+}
+.replay-intro-sidebar-btn:hover{
+  border-color:rgba(125,211,252,0.65);
+  color:#f8fafc;
+}
+.replay-intro-sidebar-btn:focus-visible{
+  outline:3px solid #7dd3fc;
+  outline-offset:3px;
+}
+.replay-intro-sidebar-btn.is-hidden{display:none;}
 .tagline{
   font-size:0.76rem;
   font-style:italic;
