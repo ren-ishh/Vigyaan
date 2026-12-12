@@ -7,7 +7,7 @@
     "sha256": "50cb61893523a1c0996fa99df0f0705d213bd960cbe97a6ef7a8261675e97a98"
   },
   "commands": {
-    "train_kaggle_t4x2": "python scripts/train_optical_sar.py --data-source lmdb --max-train-samples 2500 --max-val-samples 500 --epochs 8 --batch-size 32",
+    "train_kaggle_t4x2": "python scripts/train_optical_sar.py --data-source lmdb --max-train-samples 100000 --max-val-samples 500 --epochs 10 --batch-size 16 --unfreeze-layers 4 --no-use-pos-weight",
     "evaluate_bigearthnet_test": "python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500",
     "evaluate_with_rsvqa": "python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500 --eval-rsvqa --rsvqa-limit 0 --rsvqa-model-path models/blip_vqa_rsvqa --rsvqa-heldout-only"
   },
@@ -29,7 +29,7 @@
       "checkpoint_val_metrics": {
         "before_val": {
           "label_accuracy": 0.680235294117647,
-          "exact_match_accuracy": 0.0,
+          "exact_match_accuracy": 0,
           "micro_f1": 0.3170854271356784,
           "macro_f1": 0.13105755579567824,
           "map": 0.23963079014769675,
@@ -45,7 +45,7 @@
         },
         "history": [
           {
-            "epoch": 1.0,
+            "epoch": 1,
             "lr_head": 0.0005,
             "train_loss": 0.32740238674527056,
             "val_label_accuracy": 0.8868235294117647,
@@ -56,7 +56,7 @@
             "val_loss": 0.2474141387939453
           },
           {
-            "epoch": 2.0,
+            "epoch": 2,
             "lr_head": 0.0004849533088860842,
             "train_loss": 0.25233591545268685,
             "val_label_accuracy": 0.8894117647058823,
@@ -67,7 +67,7 @@
             "val_loss": 0.23688648355007172
           },
           {
-            "epoch": 3.0,
+            "epoch": 3,
             "lr_head": 0.000441628088558185,
             "train_loss": 0.2272954006819741,
             "val_label_accuracy": 0.894235294117647,
@@ -78,7 +78,7 @@
             "val_loss": 0.2283372130393982
           },
           {
-            "epoch": 4.0,
+            "epoch": 4,
             "lr_head": 0.00037525000000000004,
             "train_loss": 0.2046389753726115,
             "val_label_accuracy": 0.8914117647058823,
@@ -89,7 +89,7 @@
             "val_loss": 0.2286835732460022
           },
           {
-            "epoch": 5.0,
+            "epoch": 5,
             "lr_head": 0.0002938252203278992,
             "train_loss": 0.17445824327522155,
             "val_label_accuracy": 0.8883529411764706,
@@ -100,7 +100,7 @@
             "val_loss": 0.24519835436344148
           },
           {
-            "epoch": 6.0,
+            "epoch": 6,
             "lr_head": 0.0002071747796721009,
             "train_loss": 0.13758796027627265,
             "val_label_accuracy": 0.8927058823529411,
@@ -118,7 +118,7 @@
       "dataset": "dmarsili/RSVQA-LR-2k",
       "split": "validation_heldout",
       "heldout_only": true,
-      "val_split_path": "models\\blip_vqa_rsvqa\\val_split.json",
+      "val_split_path": "models/blip_vqa_rsvqa/val_split.json",
       "model": "models/blip_vqa_rsvqa",
       "num_evaluated": 391,
       "exact_match_accuracy": 0.7391304347826086,
@@ -131,7 +131,7 @@
         },
         "rural_urban": {
           "count": 5,
-          "exact_match_accuracy": 1.0
+          "exact_match_accuracy": 1
         },
         "numeric": {
           "count": 117,
