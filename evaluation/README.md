@@ -5,8 +5,8 @@
 | Artifact | Path | Size | SHA-256 | Storage Policy |
 | :--- | :--- | ---: | :--- | :--- |
 | Optical–SAR Fusion Checkpoint | `models/optical_sar_fusion.pt` | 705,588,057 bytes | `50cb61893523a1c0996fa99df0f0705d213bd960cbe97a6ef7a8261675e97a98` | Local + Google Drive (**never committed to Git**) |
-| Training Curve Plot | `evaluation/optical_sar_training_curve.png` | 111,341 bytes | — | Committed in `evaluation/` |
-| Training Metrics JSON | `evaluation/optical_sar_training_metrics.json` | 3,851 bytes | — | Committed in `evaluation/` |
+| Training Curve Plot | `evaluation/optical_sar_training_curve.png` | 97,330 bytes | — | Committed in `evaluation/` |
+| Training Metrics JSON | `evaluation/optical_sar_training_metrics.json` | 5,184 bytes | — | Committed in `evaluation/` |
 | Split Manifests | `evaluation/dataset_split_manifests.json` | — | — | Committed in `evaluation/` |
 | Benchmark Report JSON | `evaluation/benchmark_metrics.json` | — | — | Committed in `evaluation/` |\n| RSVQA held-out split manifest | `models/blip_vqa_rsvqa/val_split.json` | — | — | Local + Google Drive; keep beside the fine-tuned checkpoint |
 
