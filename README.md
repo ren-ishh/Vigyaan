@@ -60,7 +60,7 @@ Every specialist tool returns a dictionary with these four required keys:
 | --- | --- |
 | `answer` | Human-readable result or an explicit setup/blocked message. |
 | `evidence_image` | PIL image for the API to overlay/serialize, or `None` when no honest evidence exists. The API returns a `data:image/png;base64,...` URL. |
-| `confidence` | Computed float clamped to `[0.0, 1.0]` when a calibrated score exists. Captioning currently returns `None` rather than inventing a score. |
+| `confidence` | Computed float clamped to `[0.0, 1.0]` when a calibrated score exists. Captioning reports mean token-level generation probability, which is not a calibrated semantic-accuracy score. |
 | `confidence_definition` | Plain-language explanation of what the score does and does not mean. |
 
 The API adds an execution `trace` with `task_detected`, `router_confidence`, `model_used`, `input_images`, `validation_status`, `warnings`, `latency_ms`, and router-score details.
@@ -144,7 +144,7 @@ See [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) for ownership, branch/PR rule
 ## Known limitations
 
 - Change-detection captions are model-generated and can be inaccurate on aerial imagery; treat them as a visual-change hint, not a semantic change classification.
-- Captioning does not currently report a numeric confidence; it returns `None` with an explicit definition.
+- Captioning reports mean token-level generation probability; it is not a calibrated semantic-accuracy score.
 - Optical–SAR fusion predictions require the trained checkpoint; without it, the app reports the setup requirement.
 - GeoTIFF preprocessing produces display/CLIP-ready previews, not radiometrically calibrated surface reflectance.
 - Model checkpoints download from Hugging Face on first use and may be large.
