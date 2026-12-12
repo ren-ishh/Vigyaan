@@ -31,6 +31,15 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 
+def _report_path(path: Path) -> str:
+    """Return a repository-relative artifact path when possible."""
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return path.name
+
+
 def _normalize_text(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
@@ -99,7 +108,7 @@ def _load_rsvqa_splits(
 
     if dataset_dir.exists():
         loaded = load_from_disk(str(dataset_dir))
-        source_desc = f"local:{dataset_dir}"
+        source_desc = f"local:{_report_path(dataset_dir)}"
     else:
         loaded = load_dataset(hf_dataset)
         source_desc = f"hf:{hf_dataset}"
@@ -117,6 +126,7 @@ def _load_rsvqa_splits(
             meta = {
                 "data_source": f"{source_desc} (existing splits: train/{val_key})",
                 "split_mode": f"existing:{val_key}",
+                "dataset_split": val_key,
                 "total_rows": int(len(loaded["train"]) + len(val_ds)),
                 "val_count": int(len(val_ds)),
                 "val_indices": val_indices,
@@ -135,6 +145,7 @@ def _load_rsvqa_splits(
         meta = {
             "data_source": desc,
             "split_mode": f"image_grouped:{base_split_name}",
+            "dataset_split": base_split_name,
             "total_rows": int(len(base_ds)),
             "val_count": int(len(val_ds)),
             "val_indices": val_indices,
@@ -152,6 +163,7 @@ def _load_rsvqa_splits(
     meta = {
         "data_source": desc,
         "split_mode": "image_grouped:single_dataset",
+        "dataset_split": None,
         "total_rows": int(len(loaded)),
         "val_count": int(len(val_ds)),
         "val_indices": val_indices,
@@ -620,8 +632,9 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
 
     summary = {
         "model_name": args.model_name,
-        "output_dir": str(args.output_dir),
-        "val_split_path": str(val_split_path),
+        "output_dir": _report_path(args.output_dir),
+        "val_split_path": _report_path(val_split_path),
+        "validation_split": split_meta,
         "data_source": data_desc,
         "train_samples": len(train_split),
         "val_samples": len(val_split),
