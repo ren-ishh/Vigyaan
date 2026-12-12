@@ -226,14 +226,56 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
-def evaluate_rsvqa_lr(dataset_dir: Path, limit: int = 100) -> dict[str, Any]:
+def _resolve_rsvqa_model_source(model_path: str) -> str:
+    candidate = Path(model_path)
+    if candidate.exists():
+        return str(candidate)
+    repo_candidate = REPO_ROOT / model_path
+    if repo_candidate.exists():
+        return str(repo_candidate)
+    return model_path
+
+
+def evaluate_rsvqa_lr(
+    dataset_dir: Path,
+    limit: int = 100,
+    model_path: str = "Salesforce/blip-vqa-base",
+    heldout_only: bool = False,
+) -> dict[str, Any]:
     """Evaluate BLIP-VQA on local RSVQA-LR validation samples."""
     from io import BytesIO
     from datasets import load_from_disk
-    from agent.tools.single_image import answer_question
+
+    resolved_path = _resolve_rsvqa_model_source(model_path)
+    use_default_tool = model_path == "Salesforce/blip-vqa-base"
+    if use_default_tool:
+        from agent.tools.single_image import answer_question
+        processor = None
+        model = None
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    else:
+        from transformers import AutoProcessor, BlipForQuestionAnswering
+
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        processor = AutoProcessor.from_pretrained(resolved_path)
+        model = BlipForQuestionAnswering.from_pretrained(resolved_path).to(device).eval()
 
     ds = load_from_disk(str(dataset_dir))
-    n = min(limit, len(ds))
+    val_split_file: Path | None = None
+    if heldout_only:
+        val_split_file = Path(resolved_path) / "val_split.json"
+        if not val_split_file.is_file():
+            raise FileNotFoundError(
+                f"--rsvqa-heldout-only requires {val_split_file}, but it was not found. "
+                "Train with scripts/train_rsvqa.py or point --rsvqa-model-path to a checkpoint directory containing val_split.json."
+            )
+        split_info = json.loads(val_split_file.read_text(encoding="utf-8"))
+        val_indices = [int(idx) for idx in split_info.get("val_indices", [])]
+        if not val_indices:
+            raise ValueError(f"{val_split_file} does not contain any val_indices.")
+        ds = ds.select(val_indices)
+
+    n = len(ds) if limit <= 0 else min(limit, len(ds))
     exact = 0
     relaxed = 0
     confidences: list[float] = []
@@ -241,9 +283,33 @@ def evaluate_rsvqa_lr(dataset_dir: Path, limit: int = 100) -> dict[str, Any]:
 
     for i in range(n):
         row = ds[i]
-        buf = BytesIO()
-        row["image"].convert("RGB").save(buf, format="PNG")
-        res = answer_question(buf.getvalue(), f"rsvqa_{i}.png", row["question"])
+        rgb_image = row["image"].convert("RGB")
+        if use_default_tool:
+            buf = BytesIO()
+            rgb_image.save(buf, format="PNG")
+            res = answer_question(buf.getvalue(), f"rsvqa_{i}.png", row["question"])
+        else:
+            encoded = processor(rgb_image, str(row["question"]), return_tensors="pt").to(device)
+            with torch.inference_mode():
+                generated = model.generate(
+                    **encoded,
+                    max_new_tokens=40,
+                    do_sample=False,
+                    return_dict_in_generate=True,
+                    output_scores=True,
+                )
+            ans_text = processor.decode(generated.sequences[0], skip_special_tokens=True).strip()
+            conf = 0.0
+            if generated.scores:
+                token_ids = generated.sequences[0, -len(generated.scores):]
+                token_probs = [
+                    score[0].float().softmax(dim=-1)[int(token_id)].item()
+                    for score, token_id in zip(generated.scores, token_ids)
+                ]
+                if token_probs:
+                    conf = float(np.clip(np.mean(token_probs), 0.0, 1.0))
+            res = {"answer": ans_text, "confidence": conf}
+
         pred = _normalize_text(res["answer"])
         gold = _normalize_text(row["answer"])
         is_exact = int(pred == gold)
@@ -273,8 +339,10 @@ def evaluate_rsvqa_lr(dataset_dir: Path, limit: int = 100) -> dict[str, Any]:
     return {
         "status": "evaluated",
         "dataset": "dmarsili/RSVQA-LR-2k",
-        "split": "validation",
-        "model": "Salesforce/blip-vqa-base",
+        "split": "validation_heldout" if heldout_only else "validation",
+        "heldout_only": heldout_only,
+        "val_split_path": str(val_split_file) if val_split_file is not None else None,
+        "model": model_path,
         "num_evaluated": n,
         "exact_match_accuracy": exact / max(n, 1),
         "relaxed_match_accuracy": relaxed / max(n, 1),
@@ -339,6 +407,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--bigearthnet-max-test", type=int, default=500, help="Max BigEarthNet test tiles (0 = all 2151).")
     parser.add_argument("--eval-rsvqa", action="store_true", help="Also run BLIP-VQA evaluation on RSVQA-LR.")
     parser.add_argument("--rsvqa-limit", type=int, default=100)
+    parser.add_argument(
+        "--rsvqa-model-path",
+        type=str,
+        default="Salesforce/blip-vqa-base",
+        help="HF model ID or local checkpoint directory for RSVQA-LR evaluation.",
+    )
+    parser.add_argument(
+        "--rsvqa-heldout-only",
+        action="store_true",
+        help="Filter RSVQA-LR evaluation strictly to val_split.json inside --rsvqa-model-path.",
+    )
     parser.add_argument("--skip-export-samples", action="store_true")
     return parser.parse_args(argv)
 
@@ -368,7 +447,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
 
     if args.eval_rsvqa:
-        rsvqa_result = evaluate_rsvqa_lr(REPO_ROOT / "datasets" / "rsvqa_lr", limit=args.rsvqa_limit)
+        rsvqa_result = evaluate_rsvqa_lr(
+            REPO_ROOT / "datasets" / "rsvqa_lr",
+            limit=args.rsvqa_limit,
+            model_path=args.rsvqa_model_path,
+            heldout_only=args.rsvqa_heldout_only,
+        )
     else:
         rsvqa_result = {
             "status": "not_run_offline_weights_uncached",
@@ -422,7 +506,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                 "--max-train-samples 2500 --max-val-samples 500 --epochs 8 --batch-size 32"
             ),
             "evaluate_bigearthnet_test": f"python scripts/evaluate_benchmarks.py --bigearthnet-max-test {args.bigearthnet_max_test}",
-            "evaluate_with_rsvqa": f"python scripts/evaluate_benchmarks.py --bigearthnet-max-test {args.bigearthnet_max_test} --eval-rsvqa --rsvqa-limit {args.rsvqa_limit}",
+            "evaluate_with_rsvqa": (
+                f"python scripts/evaluate_benchmarks.py --bigearthnet-max-test {args.bigearthnet_max_test} "
+                f"--eval-rsvqa --rsvqa-limit {args.rsvqa_limit} --rsvqa-model-path {args.rsvqa_model_path}"
+                + (" --rsvqa-heldout-only" if args.rsvqa_heldout_only else "")
+            ),
         },
         "benchmarks": {
             "BigEarthNet": ben_result,

@@ -15,9 +15,13 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import sys
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
+
+if TYPE_CHECKING:
+    import lmdb
 
 import numpy as np
 from PIL import Image
@@ -55,6 +59,9 @@ class TensorPairDataset(Dataset):
         return self.optical[idx], self.sar[idx], self.targets[idx]
 
 
+_LMDB_ENV_CACHE: dict[tuple[int, str], lmdb.Environment] = {}
+
+
 class LMDBBigEarthNetDataset(Dataset):
     """Lazy LMDB reader for reBEN (BigEarthNet v2.0) paired Sentinel-1 / Sentinel-2 patches."""
 
@@ -67,20 +74,33 @@ class LMDBBigEarthNetDataset(Dataset):
         self.lmdb_path = str(lmdb_path)
         self.rows = rows
         self.size = size
-        self._env: Any = None
+        self._env: lmdb.Environment | None = None
 
-    def _get_env(self) -> Any:
+    def __getstate__(self) -> dict[str, Any]:
+        state = self.__dict__.copy()
+        state["_env"] = None
+        return state
+
+    def _get_env(self) -> lmdb.Environment:
         if self._env is None:
             import lmdb
 
-            self._env = lmdb.open(
-                self.lmdb_path,
-                readonly=True,
-                lock=False,
-                readahead=False,
-                meminit=False,
-            )
+            key = (os.getpid(), os.path.abspath(str(self.lmdb_path)))
+            env = _LMDB_ENV_CACHE.get(key)
+            if env is None:
+                env = lmdb.open(
+                    key[1],
+                    readonly=True,
+                    lock=False,
+                    readahead=False,
+                    meminit=False,
+                )
+                _LMDB_ENV_CACHE[key] = env
+            self._env = env
         return self._env
+
+    # Shared LMDB environments live in _LMDB_ENV_CACHE for the process lifetime;
+    # do not close self._env in __del__ while sibling datasets still use it.
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -297,6 +317,73 @@ def _build_synthetic_smoke_datasets(
     return _make_split(num_train), _make_split(num_val), class_names
 
 
+def _compute_pos_weight(
+    train_ds: Dataset,
+    num_classes: int,
+    max_pos_weight: float = 20.0,
+) -> torch.Tensor:
+    """Compute clamped per-class pos_weight = neg_count / pos_count for BCEWithLogitsLoss."""
+    if hasattr(train_ds, "targets"):
+        targets = train_ds.targets.detach().float().cpu()
+    elif hasattr(train_ds, "rows"):
+        rows = getattr(train_ds, "rows")
+        targets = torch.from_numpy(np.stack([row[2] for row in rows], axis=0)).float()
+    else:
+        raise TypeError(f"Unsupported dataset type for pos_weight computation: {type(train_ds).__name__}")
+
+    if targets.ndim != 2 or targets.shape[1] != num_classes:
+        raise ValueError(f"Expected target matrix of shape (N, {num_classes}), got {tuple(targets.shape)}.")
+
+    total = float(targets.shape[0])
+    pos_counts = targets.sum(dim=0)
+    neg_counts = total - pos_counts
+    # Guard zero-positive classes while capping extreme weights for training stability.
+    raw_weights = neg_counts / pos_counts.clamp(min=1.0)
+    raw_weights = torch.where(pos_counts > 0, raw_weights, torch.ones_like(raw_weights))
+    return raw_weights.clamp(min=1.0, max=float(max_pos_weight))
+
+
+def _build_scheduler(
+    optimizer: torch.optim.Optimizer,
+    *,
+    scheduler_name: str,
+    epochs: int,
+    warmup_epochs: int,
+    min_lr: float,
+) -> torch.optim.lr_scheduler.LRScheduler | torch.optim.lr_scheduler.ReduceLROnPlateau:
+    """Create a warmup+cosine, cosine, or ReduceLROnPlateau learning-rate scheduler."""
+    if scheduler_name == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer,
+            mode="max",
+            factor=0.5,
+            patience=2,
+            min_lr=min_lr,
+        )
+
+    effective_warmup = min(max(warmup_epochs, 0), max(epochs - 1, 0))
+    cosine_steps = max(epochs - effective_warmup, 1)
+    cosine = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer,
+        T_max=cosine_steps,
+        eta_min=min_lr,
+    )
+    if effective_warmup == 0:
+        return cosine
+
+    warmup = torch.optim.lr_scheduler.LinearLR(
+        optimizer,
+        start_factor=0.2,
+        end_factor=1.0,
+        total_iters=effective_warmup,
+    )
+    return torch.optim.lr_scheduler.SequentialLR(
+        optimizer,
+        schedulers=[warmup, cosine],
+        milestones=[effective_warmup],
+    )
+
+
 def _configure_trainable_layers(model: OpticalSARFusion, unfreeze_layers: int) -> list[dict[str, Any]]:
     """Freeze vision backbones except the top `unfreeze_layers` blocks + projection; keep MLP trainable."""
     encoder_params: list[torch.nn.Parameter] = []
@@ -463,14 +550,21 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--clip-model", type=str, default=DEFAULT_CLIP_MODEL_ID)
     parser.add_argument("--max-train-samples", type=int, default=2500)
     parser.add_argument("--max-val-samples", type=int, default=500)
-    parser.add_argument("--epochs", type=int, default=8)
+    parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--hidden-dim", type=int, default=512)
     parser.add_argument("--dropout", type=float, default=0.2)
     parser.add_argument("--unfreeze-layers", type=int, default=2)
     parser.add_argument("--head-lr", type=float, default=1e-3)
     parser.add_argument("--encoder-lr", type=float, default=2e-5)
+    parser.add_argument("--min-lr", type=float, default=1e-6)
+    parser.add_argument("--scheduler", choices=("cosine", "plateau"), default="cosine")
+    parser.add_argument("--warmup-epochs", type=int, default=1)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
+    parser.add_argument("--use-pos-weight", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--max-pos-weight", type=float, default=20.0)
+    parser.add_argument("--grad-clip-norm", type=float, default=1.0)
+    parser.add_argument("--require-gpu", action="store_true", help="Fail fast instead of falling back to CPU.")
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--num-workers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
@@ -536,6 +630,10 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
         )
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    if args.require_gpu and device != "cuda":
+        raise RuntimeError("--require-gpu was specified, but CUDA GPU is not available.")
+    print(f"Training on device: {device}" + (f" ({torch.cuda.get_device_name(0)})" if device == "cuda" else ""))
+
     param_groups = _configure_trainable_layers(base_model, args.unfreeze_layers)
     optimizer_groups = [
         {
@@ -545,7 +643,13 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
         for grp in param_groups
     ]
     optimizer = torch.optim.AdamW(optimizer_groups, weight_decay=args.weight_decay)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(args.epochs, 1))
+    scheduler = _build_scheduler(
+        optimizer,
+        scheduler_name=args.scheduler,
+        epochs=args.epochs,
+        warmup_epochs=args.warmup_epochs,
+        min_lr=args.min_lr,
+    )
 
     model: nn.Module = base_model.to(device)
     if device == "cuda" and torch.cuda.device_count() > 1:
@@ -567,13 +671,39 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
         pin_memory=(device == "cuda"),
     )
 
-    criterion = nn.BCEWithLogitsLoss()
+    pos_weight: torch.Tensor | None = None
+    if args.use_pos_weight:
+        pos_weight = _compute_pos_weight(train_ds, len(class_names), max_pos_weight=args.max_pos_weight)
+        print(
+            "Using class-imbalance pos_weight in BCEWithLogitsLoss "
+            f"(min={float(pos_weight.min()):.2f}, max={float(pos_weight.max()):.2f})."
+        )
+        criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight.to(device))
+    else:
+        criterion = nn.BCEWithLogitsLoss()
     use_amp = device == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     before_metrics = evaluate_model(model, val_loader, criterion, device, threshold=args.threshold)
     print(f"Before training (Epoch 0): {before_metrics}")
 
+    training_config: dict[str, Any] = {
+        "device": device,
+        "train_samples": len(train_ds),
+        "val_samples": len(val_ds),
+        "epochs": args.epochs,
+        "batch_size": args.batch_size,
+        "unfreeze_layers": args.unfreeze_layers,
+        "head_lr": args.head_lr,
+        "encoder_lr": args.encoder_lr,
+        "min_lr": args.min_lr,
+        "scheduler": args.scheduler,
+        "warmup_epochs": args.warmup_epochs,
+        "use_pos_weight": args.use_pos_weight,
+        "max_pos_weight": args.max_pos_weight,
+        "pos_weight": pos_weight.tolist() if pos_weight is not None else None,
+        "seed": args.seed,
+    }
     history: list[dict[str, float]] = []
     best_score = -1.0
     best_metrics = before_metrics
@@ -594,6 +724,9 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
                 loss = criterion(logits, targets)
 
             scaler.scale(loss).backward()
+            if args.grad_clip_norm > 0:
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=args.grad_clip_norm)
             scaler.step(optimizer)
             scaler.update()
 
@@ -601,13 +734,23 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
             running_loss += float(loss.item()) * bs
             seen += bs
 
-        scheduler.step()
         train_loss = running_loss / max(seen, 1)
         val_metrics = evaluate_model(model, val_loader, criterion, device, threshold=args.threshold)
-        epoch_record = {"epoch": float(epoch), "train_loss": train_loss, **{f"val_{k}": v for k, v in val_metrics.items()}}
+        if isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+            scheduler.step(val_metrics["micro_f1"])
+        else:
+            scheduler.step()
+
+        current_head_lr = float(optimizer.param_groups[0]["lr"])
+        epoch_record = {
+            "epoch": float(epoch),
+            "lr_head": current_head_lr,
+            "train_loss": train_loss,
+            **{f"val_{k}": v for k, v in val_metrics.items()},
+        }
         history.append(epoch_record)
         print(
-            f"Epoch {epoch}/{args.epochs} | train_loss={train_loss:.4f} | "
+            f"Epoch {epoch}/{args.epochs} | lr={current_head_lr:.2e} | train_loss={train_loss:.4f} | "
             f"val_loss={val_metrics['loss']:.4f} | val_acc={val_metrics['label_accuracy']:.4f} | "
             f"val_micro_f1={val_metrics['micro_f1']:.4f} | val_map={val_metrics['map']:.4f}"
         )
@@ -632,16 +775,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
                     "after_val": best_metrics,
                     "history": history,
                 },
-                "training_config": {
-                    "train_samples": len(train_ds),
-                    "val_samples": len(val_ds),
-                    "epochs": args.epochs,
-                    "batch_size": args.batch_size,
-                    "unfreeze_layers": args.unfreeze_layers,
-                    "head_lr": args.head_lr,
-                    "encoder_lr": args.encoder_lr,
-                    "seed": args.seed,
-                },
+                "training_config": training_config,
             }
             if not args.synthetic_smoke:
                 torch.save(payload, args.checkpoint_path)
@@ -656,6 +790,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
             "class_names": class_names,
             "train_samples": len(train_ds),
             "val_samples": len(val_ds),
+            "training_config": training_config,
             "before_val": before_metrics,
             "after_val": best_metrics,
             "history": history,
@@ -669,6 +804,7 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
             "num_classes": len(class_names),
             "train_samples": len(train_ds),
             "val_samples": len(val_ds),
+            "training_config": training_config,
             "before_val": before_metrics,
             "after_val": best_metrics,
             "history": history,
