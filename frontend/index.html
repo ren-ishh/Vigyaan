@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Vigyaan AI — Science for a Sustainable Tomorrow</title>
+<title>TerraVise — Satellite Imagery Intelligence</title>
 <link rel="stylesheet" href="style.css?v=20261211c" />
 <link rel="stylesheet" href="intro.css" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%F0%9F%9B%B0%EF%B8%8F%3C/text%3E%3C/svg%3E" />
 </head>
 <body>
   <!-- Full-Screen Space Intro -->
-  <div id="teravise-intro" class="intro-overlay" role="main" aria-label="Teravise Intro Animation">
+  <section id="teravise-intro" class="intro-overlay" role="region" aria-label="TerraVise introduction">
     <!-- Pure Deep Space Starfield & Drifting Asteroids Canvas (No Corner Color Glows) -->
     <canvas id="space-canvas" class="space-canvas" aria-hidden="true"></canvas>
 
@@ -163,22 +163,19 @@
 
     <!-- Bottom-Right Controls -->
     <div class="intro-controls">
-      <span id="audio-hint" class="audio-hint is-hidden">Click anywhere for sound</span>
+      <button id="intro-sound-btn" class="intro-btn intro-btn-sound" type="button" aria-pressed="false">Enable Sound</button>
       <button id="skip-intro-btn" class="intro-btn intro-btn-skip" type="button">
         Skip Intro
       </button>
-      <button id="replay-intro-btn" class="intro-btn intro-btn-replay is-hidden" type="button">
-        Replay Intro
-      </button>
     </div>
-  </div>
+  </section>
 
   <div class="app">
 
     <!-- ============ LEFT SIDEBAR ============ -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark"><img src="assets/terravise-logo.png" alt="TerraVise logo" /></div>
+        <div class="brand-mark"><img src="assets/terravise-logo.png" alt="TerraVise logo" width="38" height="38" /></div>
         <div class="brand-text">
           <div class="brand-name">TERRAVISE</div>
           <div class="brand-tag">OBSERVE · ANALYZE · DISCOVER</div>
@@ -223,6 +220,7 @@
 
       <div class="sidebar-footer">
         <p class="tagline">"Knowledge Connects a Brighter India"</p>
+        <button id="replay-intro-btn" class="replay-intro-sidebar-btn is-hidden" type="button">Replay Intro</button>
       </div>
     </aside>
 
