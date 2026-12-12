@@ -33,6 +33,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+
+def _report_path(path: Path) -> str:
+    """Return a repository-relative artifact path when possible."""
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return path.name
+
 from agent.tools.paired_image import BIGEARTHNET_19_CLASSES, DEFAULT_CLIP_MODEL_ID, OpticalSARFusion
 from preprocessing.image_io import CLIP_IMAGE_SIZE, _scale_band, normalize_sar_band, to_clip_array
 
@@ -784,8 +793,8 @@ def main(argv: Sequence[str] | None = None) -> dict[str, Any]:
         save_training_curve(history, before_metrics, best_metrics, args.curve_path)
         args.metrics_path.parent.mkdir(parents=True, exist_ok=True)
         summary = {
-            "checkpoint_path": str(args.checkpoint_path),
-            "curve_path": str(args.curve_path),
+            "checkpoint_path": _report_path(args.checkpoint_path),
+            "curve_path": _report_path(args.curve_path),
             "num_classes": len(class_names),
             "class_names": class_names,
             "train_samples": len(train_ds),
