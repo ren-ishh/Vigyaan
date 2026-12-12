@@ -60,7 +60,7 @@ Every specialist tool returns a dictionary with these four required keys:
 | --- | --- |
 | `answer` | Human-readable result or an explicit setup/blocked message. |
 | `evidence_image` | PIL image for the API to overlay/serialize, or `None` when no honest evidence exists. The API returns a `data:image/png;base64,...` URL. |
-| `confidence` | Computed float clamped to `[0.0, 1.0]` when a calibrated score exists. Captioning currently returns `None` rather than inventing a score. |
+| `confidence` | Computed float clamped to `[0.0, 1.0]` when a calibrated score exists. Captioning reports mean token-level generation probability, which is not a calibrated semantic-accuracy score. |
 | `confidence_definition` | Plain-language explanation of what the score does and does not mean. |
 
 The API adds an execution `trace` with `task_detected`, `router_confidence`, `model_used`, `input_images`, `validation_status`, `warnings`, `latency_ms`, and router-score details.
@@ -107,15 +107,15 @@ Checkpoint: `models/optical_sar_fusion.pt` (local/Drive only) · 17 active class
 
 | Split | Label accuracy | Exact match | Micro-F1 | Macro-F1 | mAP |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Validation before training (500) | 0.5758 | 0.0000 | 0.2475 | 0.1229 | 0.2347 |
-| Validation after training, best epoch 4 (500) | 0.8972 | 0.2700 | 0.7456 | 0.4748 | 0.6010 |
-| Held-out `test` (500) | 0.8571 | 0.1060 | 0.6909 | 0.4552 | 0.5495 |
+| Validation before training (500) | 0.6802 | 0.0000 | 0.3171 | 0.1311 | 0.2396 |
+| Validation after training, best epoch 6 (500) | 0.8927 | 0.2660 | 0.7422 | 0.4930 | 0.6090 |
+| Held-out `test` (500) | 0.8652 | 0.1160 | 0.7142 | 0.4954 | 0.5892 |
 
 ### Other benchmarks
 
 | Benchmark | Split / model | Result | Status |
 | --- | --- | --- | --- |
-| RSVQA-LR | `dmarsili/RSVQA-LR-2k` validation, n=100, `Salesforce/blip-vqa-base` | exact match `0.2700`, relaxed match `0.2900`, mean confidence `0.6650` | Evaluated |
+| RSVQA-LR | Image-held-out validation, n=391, `models/blip_vqa_rsvqa` | exact match `0.7391`, relaxed match `0.7494`, mean confidence `0.9271` | Evaluated; checkpoint and split manifest local/Drive only |
 | VRSBench | `xiang709/VRSBench`, 250 annotations | — | Pending — awaiting held-out run in `evaluation/` (PNG images not present locally) |
 | CDVQA | TEOChatlas/CDVQA, 39,686 annotations | — | Pending — awaiting held-out run in `evaluation/` (CDVQA images not present locally) |
 
@@ -144,7 +144,7 @@ See [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) for ownership, branch/PR rule
 ## Known limitations
 
 - Change-detection captions are model-generated and can be inaccurate on aerial imagery; treat them as a visual-change hint, not a semantic change classification.
-- Captioning does not currently report a numeric confidence; it returns `None` with an explicit definition.
+- Captioning reports mean token-level generation probability; it is not a calibrated semantic-accuracy score.
 - Optical–SAR fusion predictions require the trained checkpoint; without it, the app reports the setup requirement.
 - GeoTIFF preprocessing produces display/CLIP-ready previews, not radiometrically calibrated surface reflectance.
 - Model checkpoints download from Hugging Face on first use and may be large.

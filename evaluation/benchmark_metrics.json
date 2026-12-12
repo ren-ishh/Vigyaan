@@ -1,15 +1,15 @@
 {
-  "generated_at_utc": "2026-12-06T18:33:43.220708+00:00",
+  "generated_at_utc": "2026-12-12T14:58:13.349039+00:00",
   "checkpoint": {
     "path": "models/optical_sar_fusion.pt",
     "exists": true,
-    "size_bytes": 705586585,
-    "sha256": "951c197b7b674e75bf34dc20baf5d2ab8e6849746d4b14493bed3bc86aa2b2c8"
+    "size_bytes": 705588057,
+    "sha256": "50cb61893523a1c0996fa99df0f0705d213bd960cbe97a6ef7a8261675e97a98"
   },
   "commands": {
-    "train_kaggle_t4x2": "python scripts/train_optical_sar.py --data-source lmdb --max-train-samples 2500 --max-val-samples 500 --epochs 8 --batch-size 32",
+    "train_kaggle_t4x2": "python scripts/train_optical_sar.py --data-source lmdb --max-train-samples 100000 --max-val-samples 500 --epochs 10 --batch-size 16 --unfreeze-layers 4 --no-use-pos-weight",
     "evaluate_bigearthnet_test": "python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500",
-    "evaluate_with_rsvqa": "python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500 --eval-rsvqa --rsvqa-limit 100"
+    "evaluate_with_rsvqa": "python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500 --eval-rsvqa --rsvqa-limit 0 --rsvqa-model-path models/blip_vqa_rsvqa --rsvqa-heldout-only"
   },
   "benchmarks": {
     "BigEarthNet": {
@@ -19,70 +19,96 @@
       "num_evaluated": 500,
       "threshold": 0.5,
       "metrics": {
-        "label_accuracy": 0.8570588235294118,
-        "exact_match_accuracy": 0.106,
-        "micro_f1": 0.6909183413889596,
-        "macro_f1": 0.4551807362430768,
-        "map": 0.5494836922471351,
-        "loss": 0.315337201833725
+        "label_accuracy": 0.8651764705882353,
+        "exact_match_accuracy": 0.116,
+        "micro_f1": 0.714214463840399,
+        "macro_f1": 0.49540030393388895,
+        "map": 0.5892451854959843,
+        "loss": 0.3325190715789795
       },
       "checkpoint_val_metrics": {
         "before_val": {
-          "label_accuracy": 0.575764705882353,
-          "exact_match_accuracy": 0.0,
-          "micro_f1": 0.2474958263772955,
-          "macro_f1": 0.12289545555536181,
-          "map": 0.23465540079111005,
-          "loss": 0.6892480907440186
+          "label_accuracy": 0.680235294117647,
+          "exact_match_accuracy": 0,
+          "micro_f1": 0.3170854271356784,
+          "macro_f1": 0.13105755579567824,
+          "map": 0.23963079014769675,
+          "loss": 0.6763944392204284
         },
         "after_val": {
-          "label_accuracy": 0.8971764705882352,
-          "exact_match_accuracy": 0.27,
-          "micro_f1": 0.7456344586728755,
-          "macro_f1": 0.474792758784546,
-          "map": 0.6009870398975451,
-          "loss": 0.23183588290214538
+          "label_accuracy": 0.8927058823529411,
+          "exact_match_accuracy": 0.266,
+          "micro_f1": 0.7422272470322216,
+          "macro_f1": 0.49298575194818867,
+          "map": 0.609024322366335,
+          "loss": 0.251578470826149
         },
         "history": [
           {
-            "epoch": 1.0,
-            "train_loss": 0.31415645196437836,
-            "val_label_accuracy": 0.882,
-            "val_exact_match_accuracy": 0.236,
-            "val_micro_f1": 0.6937404580152672,
-            "val_macro_f1": 0.39196206172352854,
-            "val_map": 0.5612678405497592,
-            "val_loss": 0.2518574595451355
+            "epoch": 1,
+            "lr_head": 0.0005,
+            "train_loss": 0.32740238674527056,
+            "val_label_accuracy": 0.8868235294117647,
+            "val_exact_match_accuracy": 0.256,
+            "val_micro_f1": 0.7095410628019324,
+            "val_macro_f1": 0.4054256201349053,
+            "val_map": 0.5770206273115256,
+            "val_loss": 0.2474141387939453
           },
           {
-            "epoch": 2.0,
-            "train_loss": 0.2506421882867813,
-            "val_label_accuracy": 0.8885882352941177,
+            "epoch": 2,
+            "lr_head": 0.0004849533088860842,
+            "train_loss": 0.25233591545268685,
+            "val_label_accuracy": 0.8894117647058823,
             "val_exact_match_accuracy": 0.258,
-            "val_micro_f1": 0.7117199391171994,
-            "val_macro_f1": 0.4308479668905387,
-            "val_map": 0.581347326665939,
-            "val_loss": 0.24244242656230927
+            "val_micro_f1": 0.7177177177177178,
+            "val_macro_f1": 0.4264955973887462,
+            "val_map": 0.6077542177354527,
+            "val_loss": 0.23688648355007172
           },
           {
-            "epoch": 3.0,
-            "train_loss": 0.23201725404262544,
-            "val_label_accuracy": 0.8930588235294118,
-            "val_exact_match_accuracy": 0.258,
-            "val_micro_f1": 0.7297056199821588,
-            "val_macro_f1": 0.47289751971430033,
-            "val_map": 0.5978986720445254,
-            "val_loss": 0.23261271667480468
+            "epoch": 3,
+            "lr_head": 0.000441628088558185,
+            "train_loss": 0.2272954006819741,
+            "val_label_accuracy": 0.894235294117647,
+            "val_exact_match_accuracy": 0.262,
+            "val_micro_f1": 0.7310798683816931,
+            "val_macro_f1": 0.47849340311464195,
+            "val_map": 0.6165968149824999,
+            "val_loss": 0.2283372130393982
           },
           {
-            "epoch": 4.0,
-            "train_loss": 0.21547482208013535,
-            "val_label_accuracy": 0.8971764705882352,
-            "val_exact_match_accuracy": 0.27,
-            "val_micro_f1": 0.7456344586728755,
-            "val_macro_f1": 0.474792758784546,
-            "val_map": 0.6009870398975451,
-            "val_loss": 0.23183588290214538
+            "epoch": 4,
+            "lr_head": 0.00037525000000000004,
+            "train_loss": 0.2046389753726115,
+            "val_label_accuracy": 0.8914117647058823,
+            "val_exact_match_accuracy": 0.248,
+            "val_micro_f1": 0.7337755985001442,
+            "val_macro_f1": 0.47598713130546527,
+            "val_map": 0.615849446631108,
+            "val_loss": 0.2286835732460022
+          },
+          {
+            "epoch": 5,
+            "lr_head": 0.0002938252203278992,
+            "train_loss": 0.17445824327522155,
+            "val_label_accuracy": 0.8883529411764706,
+            "val_exact_match_accuracy": 0.272,
+            "val_micro_f1": 0.7275337352856732,
+            "val_macro_f1": 0.48471951484857234,
+            "val_map": 0.610035715291913,
+            "val_loss": 0.24519835436344148
+          },
+          {
+            "epoch": 6,
+            "lr_head": 0.0002071747796721009,
+            "train_loss": 0.13758796027627265,
+            "val_label_accuracy": 0.8927058823529411,
+            "val_exact_match_accuracy": 0.266,
+            "val_micro_f1": 0.7422272470322216,
+            "val_macro_f1": 0.49298575194818867,
+            "val_map": 0.609024322366335,
+            "val_loss": 0.251578470826149
           }
         ]
       }
@@ -90,24 +116,26 @@
     "RSVQA-LR": {
       "status": "evaluated",
       "dataset": "dmarsili/RSVQA-LR-2k",
-      "split": "validation",
-      "model": "Salesforce/blip-vqa-base",
-      "num_evaluated": 100,
-      "exact_match_accuracy": 0.27,
-      "relaxed_match_accuracy": 0.29,
-      "mean_confidence": 0.6650128510308763,
+      "split": "validation_heldout",
+      "heldout_only": true,
+      "val_split_path": "models/blip_vqa_rsvqa/val_split.json",
+      "model": "models/blip_vqa_rsvqa",
+      "num_evaluated": 391,
+      "exact_match_accuracy": 0.7391304347826086,
+      "relaxed_match_accuracy": 0.7493606138107417,
+      "mean_confidence": 0.9270897547683448,
       "category_breakdown": {
         "yes_no": {
-          "count": 58,
-          "exact_match_accuracy": 0.41379310344827586
+          "count": 269,
+          "exact_match_accuracy": 0.9553903345724907
         },
         "rural_urban": {
-          "count": 2,
-          "exact_match_accuracy": 1.0
+          "count": 5,
+          "exact_match_accuracy": 1
         },
         "numeric": {
-          "count": 40,
-          "exact_match_accuracy": 0.025
+          "count": 117,
+          "exact_match_accuracy": 0.23076923076923078
         }
       }
     },
@@ -124,41 +152,5 @@
       "reason": "vrsbench_250.json is present locally, but the corresponding VRSBench PNG image files were not downloaded."
     }
   },
-  "demo_optical_sar_checks": [
-    {
-      "id": "pair_01",
-      "ground_truth_labels": [
-        "Complex cultivation patterns",
-        "Land principally occupied by agriculture, with significant areas of natural vegetation",
-        "Mixed forest",
-        "Pastures",
-        "Urban fabric"
-      ],
-      "answer": "Predicted BigEarthNet land-cover classes: Land principally occupied by agriculture, with significant areas of natural vegetation (94.0%), Complex cultivation patterns (80.1%), Pastures (52.0%).",
-      "confidence": 0.9399051070213318
-    },
-    {
-      "id": "pair_02",
-      "ground_truth_labels": [
-        "Arable land",
-        "Complex cultivation patterns",
-        "Coniferous forest",
-        "Mixed forest"
-      ],
-      "answer": "Predicted BigEarthNet land-cover classes: Arable land (98.4%), Mixed forest (78.1%), Complex cultivation patterns (63.8%).",
-      "confidence": 0.9837484359741211
-    },
-    {
-      "id": "pair_03",
-      "ground_truth_labels": [
-        "Broad-leaved forest",
-        "Complex cultivation patterns",
-        "Inland waters",
-        "Land principally occupied by agriculture, with significant areas of natural vegetation",
-        "Pastures"
-      ],
-      "answer": "Predicted BigEarthNet land-cover classes: Complex cultivation patterns (92.6%), Land principally occupied by agriculture, with significant areas of natural vegetation (92.1%), Pastures (69.7%), Broad-leaved forest (55.0%).",
-      "confidence": 0.926132082939148
-    }
-  ]
+  "demo_optical_sar_checks": []
 }
