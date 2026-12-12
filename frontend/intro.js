@@ -18,7 +18,9 @@
   const windCanvas = document.getElementById("wind-canvas");
   const ringCanvas = document.getElementById("ring-3d-canvas");
 
-  const audioHint = document.getElementById("audio-hint");
+  const soundBtn = document.getElementById("intro-sound-btn");
+  const appRoot = document.querySelector(".app");
+  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   const skipBtn = document.getElementById("skip-intro-btn");
   const replayBtn = document.getElementById("replay-intro-btn");
 
@@ -1344,6 +1346,9 @@
   let phaseTimers = [];
   let doneTimer = null;
   let introActive = false;
+  let soundEnabled = false;
+  let sequenceStartPerf = 0;
+  let previousBodyOverflow = "";
 
   function clearPhaseTimers() {
     phaseTimers.forEach((id) => clearTimeout(id));
@@ -1392,7 +1397,14 @@
 
     spaceAudio.showAudioHint(false);
     spaceAudio.stop(0.45);
-    document.body.style.overflow = "";
+    document.body.style.overflow = previousBodyOverflow;
+    if (appRoot) appRoot.inert = false;
+    if (soundEnabled) spaceAudio.stop(0.18);
+    soundEnabled = false;
+    if (soundBtn) {
+      soundBtn.textContent = "Enable Sound";
+      soundBtn.setAttribute("aria-pressed", "false");
+    }
     overlay.classList.add("is-ended");
     taglineWrap.style.clipPath = "inset(0 100% 0 0)";
 
@@ -1420,7 +1432,20 @@
 
   function startIntroSequence(fromUserGesture = false) {
     clearPhaseTimers();
+    if (reducedMotionQuery.matches) {
+      introActive = false;
+      stopRingSweep();
+      stopSpaceCanvas();
+      if (appRoot) appRoot.inert = false;
+      document.body.style.overflow = previousBodyOverflow;
+      overlay.classList.add("is-ended", "is-done");
+      return;
+    }
+
     introActive = true;
+    previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (appRoot) appRoot.inert = true;
 
     resetChoreographyClasses();
     resizeCanvas();
@@ -1428,9 +1453,15 @@
     windWake.resize();
     startSpaceCanvas();
     updateLockupCenterOffset();
+    if (skipBtn) skipBtn.focus({ preventScroll: true });
 
-    const seqStartPerf = performance.now();
-    spaceAudio.start(seqStartPerf, fromUserGesture);
+    sequenceStartPerf = performance.now();
+    if (soundEnabled) {
+      soundEnabled = spaceAudio.start(sequenceStartPerf, fromUserGesture);
+    } else {
+      spaceAudio.stop(0.05);
+      spaceAudio.showAudioHint(false);
+    }
 
     requestAnimationFrame(() => {
       updateLockupCenterOffset();
@@ -1481,6 +1512,24 @@
       startIntroSequence(true);
     });
   }
+
+  if (soundBtn) {
+    soundBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (soundEnabled) {
+        soundEnabled = false;
+        spaceAudio.stop(0.18);
+      } else {
+        soundEnabled = spaceAudio.start(sequenceStartPerf, true);
+      }
+      soundBtn.textContent = soundEnabled ? "Mute Sound" : "Enable Sound";
+      soundBtn.setAttribute("aria-pressed", String(soundEnabled));
+    });
+  }
+
+  reducedMotionQuery.addEventListener("change", (event) => {
+    if (event.matches && introActive) finishIntro();
+  });
 
   window.addEventListener("resize", () => {
     resizeCanvas();
