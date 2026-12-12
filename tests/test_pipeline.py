@@ -128,7 +128,7 @@ def test_frontend_root_serves_html(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
-    assert "Vigyaan" in response.text
+    assert "TerraVise" in response.text
 
 
 def test_empty_prompt_returns_clean_error(client: TestClient) -> None:
