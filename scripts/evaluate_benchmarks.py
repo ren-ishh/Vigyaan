@@ -30,6 +30,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+
+def _report_path(path: Path) -> str:
+    """Return a repository-relative artifact path when possible."""
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return path.name
+
 from agent.tools.paired_image import DEFAULT_CLIP_MODEL_ID, OpticalSARFusion, run_optical_sar_fusion
 from preprocessing.image_io import _scale_band, normalize_sar_band
 from scripts.train_optical_sar import LMDBBigEarthNetDataset, _compute_multilabel_metrics, evaluate_model
@@ -244,7 +253,7 @@ def evaluate_rsvqa_lr(
 ) -> dict[str, Any]:
     """Evaluate BLIP-VQA on local RSVQA-LR validation samples."""
     from io import BytesIO
-    from datasets import load_from_disk
+    from datasets import DatasetDict, load_from_disk
 
     resolved_path = _resolve_rsvqa_model_source(model_path)
     use_default_tool = model_path == "Salesforce/blip-vqa-base"
@@ -273,6 +282,22 @@ def evaluate_rsvqa_lr(
         val_indices = [int(idx) for idx in split_info.get("val_indices", [])]
         if not val_indices:
             raise ValueError(f"{val_split_file} does not contain any val_indices.")
+        dataset_split = split_info.get("dataset_split")
+        if isinstance(ds, DatasetDict):
+            if not dataset_split or dataset_split not in ds:
+                raise ValueError(
+                    f"{val_split_file} must identify a valid dataset_split for this DatasetDict."
+                )
+            ds = ds[dataset_split]
+        elif dataset_split is not None:
+            raise ValueError(
+                f"{val_split_file} identifies dataset_split={dataset_split!r}, but the loaded dataset is not a DatasetDict."
+            )
+        invalid_indices = [idx for idx in val_indices if idx < 0 or idx >= len(ds)]
+        if invalid_indices:
+            raise ValueError(
+                f"{val_split_file} contains indices outside the selected dataset split (size={len(ds)})."
+            )
         ds = ds.select(val_indices)
 
     n = len(ds) if limit <= 0 else min(limit, len(ds))
@@ -341,7 +366,7 @@ def evaluate_rsvqa_lr(
         "dataset": "dmarsili/RSVQA-LR-2k",
         "split": "validation_heldout" if heldout_only else "validation",
         "heldout_only": heldout_only,
-        "val_split_path": str(val_split_file) if val_split_file is not None else None,
+        "val_split_path": _report_path(val_split_file) if val_split_file is not None else None,
         "model": model_path,
         "num_evaluated": n,
         "exact_match_accuracy": exact / max(n, 1),
