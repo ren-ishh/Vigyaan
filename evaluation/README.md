@@ -4,11 +4,11 @@
 
 | Artifact | Path | Size | SHA-256 | Storage Policy |
 | :--- | :--- | ---: | :--- | :--- |
-| Optical–SAR Fusion Checkpoint | `models/optical_sar_fusion.pt` | 705,586,585 bytes | `951c197b7b674e75bf34dc20baf5d2ab8e6849746d4b14493bed3bc86aa2b2c8` | Local + Google Drive (**never committed to Git**) |
-| Training Curve Plot | `evaluation/optical_sar_training_curve.png` | 111,341 bytes | — | Committed in `evaluation/` |
-| Training Metrics JSON | `evaluation/optical_sar_training_metrics.json` | 3,851 bytes | — | Committed in `evaluation/` |
+| Optical–SAR Fusion Checkpoint | `models/optical_sar_fusion.pt` | 705,588,057 bytes | `50cb61893523a1c0996fa99df0f0705d213bd960cbe97a6ef7a8261675e97a98` | Local + Google Drive (**never committed to Git**) |
+| Training Curve Plot | `evaluation/optical_sar_training_curve.png` | 97,330 bytes | — | Committed in `evaluation/` |
+| Training Metrics JSON | `evaluation/optical_sar_training_metrics.json` | 5,184 bytes | — | Committed in `evaluation/` |
 | Split Manifests | `evaluation/dataset_split_manifests.json` | — | — | Committed in `evaluation/` |
-| Benchmark Report JSON | `evaluation/benchmark_metrics.json` | — | — | Committed in `evaluation/` |
+| Benchmark Report JSON | `evaluation/benchmark_metrics.json` | — | — | Committed in `evaluation/` |\n| RSVQA held-out split manifest | `models/blip_vqa_rsvqa/val_split.json` | — | — | Local + Google Drive; keep beside the fine-tuned checkpoint |
 
 ---
 
@@ -17,7 +17,7 @@
 | Benchmark | Local Directory | Splits Available | Notes |
 | :--- | :--- | :--- | :--- |
 | **BigEarthNet (reBEN Lithuania Summer LMDB)** | `datasets/bigearthnet_subset/` | `train`: 4,206 · `validation`: 2,418 · `test`: 2,151 (17 active classes) | Full LMDB + Parquet present locally |
-| **RSVQA-LR** | `datasets/rsvqa_lr/` | `validation`: 2,000 (`dmarsili/RSVQA-LR-2k`) | Images + Q&A present locally |
+| **RSVQA-LR** | `datasets/rsvqa_lr/` | 2,000 rows; image-grouped train/held-out split (1,609 / 391) | Split metadata is saved beside the fine-tuned checkpoint; keep it with the Drive artifact |
 | **CDVQA** | `datasets/cdvqa/` | `CDVQA.json`: 39,686 rows | Annotation JSON present; `TEOChatlas/eval/External_images/CDVQA/*` missing (only `QFabric`, `S2Looking`, `fMoW`, `xBD` extracted) |
 | **VRSBench** | `datasets/vrsbench/` | `vrsbench_250.json`: 250 entries | Annotation JSON present; PNG images (`0` files) not downloaded locally |
 
@@ -29,10 +29,12 @@
 ```bash
 python scripts/train_optical_sar.py \
   --data-source lmdb \
-  --max-train-samples 2500 \
+  --max-train-samples 100000 \
   --max-val-samples 500 \
-  --epochs 8 \
-  --batch-size 32
+  --epochs 10 \
+  --batch-size 16 \
+  --unfreeze-layers 4 \
+  --no-use-pos-weight
 ```
 
 ### Held-Out Benchmark & Demo Sample Evaluation
@@ -40,8 +42,11 @@ python scripts/train_optical_sar.py \
 # BigEarthNet held-out test split (500 tiles) + demo sample export
 python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500
 
-# Include RSVQA-LR BLIP-VQA evaluation (requires internet/HF cache for Salesforce/blip-vqa-base)
-python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500 --eval-rsvqa --rsvqa-limit 100
+# Fine-tune RSVQA-LR BLIP-VQA (recorded run used CUDA)
+python scripts/train_rsvqa.py --dataset-dir datasets/rsvqa_lr --epochs 8 --batch-size 8 --grad-accum 2 --lr 5e-5 --weight-decay 0.01 --unfreeze-vision-layers 0
+
+# Evaluate only the recorded image-held-out split using the checkpoint and val_split.json from shared Drive
+python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500 --eval-rsvqa --rsvqa-limit 0 --rsvqa-model-path models/blip_vqa_rsvqa --rsvqa-heldout-only
 ```
 
 ---
@@ -49,24 +54,25 @@ python scripts/evaluate_benchmarks.py --bigearthnet-max-test 500 --eval-rsvqa --
 ## 4. Actual Held-Out Benchmark Metrics
 
 ### BigEarthNet Optical–SAR Fusion (`models/optical_sar_fusion.pt`)
-- **Validation Before Training (Epoch 0, 500 tiles):** `label_accuracy = 0.5758`, `exact_match_accuracy = 0.0000`, `micro_f1 = 0.2475`, `macro_f1 = 0.1229`, `mAP = 0.2347`, `loss = 0.6892`
-- **Validation After Training (Best Epoch 4, 500 tiles):** `label_accuracy = 0.8972`, `exact_match_accuracy = 0.2700`, `micro_f1 = 0.7456`, `macro_f1 = 0.4748`, `mAP = 0.6010`, `loss = 0.2318`
+- **Validation Before Training (Epoch 0, 500 tiles):** `label_accuracy = 0.6802`, `exact_match_accuracy = 0.0000`, `micro_f1 = 0.3171`, `macro_f1 = 0.1311`, `mAP = 0.2396`, `loss = 0.6764`
+- **Validation After Training (Best Epoch 6, 500 tiles):** `label_accuracy = 0.8927`, `exact_match_accuracy = 0.2660`, `micro_f1 = 0.7422`, `macro_f1 = 0.4930`, `mAP = 0.6090`, `loss = 0.2516`
 - **Held-Out `test` Split (500 tiles, threshold = 0.50):**
-  - `label_accuracy`: **0.8571**
-  - `exact_match_accuracy`: **0.1060**
-  - `micro_f1`: **0.6909**
-  - `macro_f1`: **0.4552**
-  - `mAP`: **0.5495**
-  - `loss`: **0.3153**
+  - `label_accuracy`: **0.8652**
+  - `exact_match_accuracy`: **0.1160**
+  - `micro_f1`: **0.7142**
+  - `macro_f1`: **0.4954**
+  - `mAP`: **0.5892**
+  - `loss`: **0.3325**
 
-### RSVQA-LR (`Salesforce/blip-vqa-base`, `dmarsili/RSVQA-LR-2k` validation split, n = 100)
-- `exact_match_accuracy`: **0.2700**
-- `relaxed_match_accuracy`: **0.2900**
-- `mean_confidence`: **0.6650**
+### RSVQA-LR (fine-tuned `models/blip_vqa_rsvqa`, image-held-out split, n = 391)
+- `exact_match_accuracy`: **0.7391**
+- `relaxed_match_accuracy`: **0.7494**
+- `mean_confidence`: **0.9271**
 - **Category Breakdown:**
-  - `rural_urban` (n = 2): **1.0000**
-  - `yes_no` (n = 58): **0.4138**
-  - `numeric` counting (n = 40): **0.0250** (zero-shot BLIP-VQA limitation on exact object counts in low-resolution tiles)
+  - `yes_no` (n = 269): **0.9554**
+  - `rural_urban` (n = 5): **1.0000**
+  - `numeric` counting (n = 117): **0.2308**
+- Reproduce held-out evaluation using `models/blip_vqa_rsvqa/val_split.json` stored with the shared checkpoint. The split manifest is not committed because it accompanies the external model/data artifact.
 
 ### CDVQA and VRSBench Status
 - **CDVQA:** Blocked on missing image files (`blocked_missing_images`). `CDVQA.json` (39,686 rows) references `TEOChatlas/eval/External_images/CDVQA/*_1.png` and `*_2.png`, which are absent from `datasets/cdvqa/eval/TEOChatlas_images/`.
