@@ -294,7 +294,7 @@ def test_caption_wrapper_returns_token_confidence(monkeypatch: pytest.MonkeyPatc
     from agent.tools import single_image
 
     model = Mock()
-    model.parameters.return_value = [Mock(device="cpu")]
+    model.parameters.return_value = iter([Mock(device="cpu")])
     processor = Mock()
     monkeypatch.setattr(single_image, "load_blip_models", lambda: (processor, None, model))
     monkeypatch.setattr(
