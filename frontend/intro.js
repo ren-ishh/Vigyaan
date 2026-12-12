@@ -697,7 +697,11 @@
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
-        this.ctx = new AudioCtx();
+        try {
+          this.ctx = new AudioCtx();
+        } catch (_) {
+          return null;
+        }
       }
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
@@ -1401,6 +1405,10 @@
     spaceAudio.stop(0.45);
     document.body.style.overflow = previousBodyOverflow;
     if (appRoot) appRoot.inert = false;
+    if (overlay.contains(document.activeElement)) {
+      const askInput = appRoot && appRoot.querySelector("#ask-input");
+      if (askInput) askInput.focus({ preventScroll: true });
+    }
     if (soundEnabled) spaceAudio.stop(0.18);
     soundEnabled = false;
     if (soundBtn) {
